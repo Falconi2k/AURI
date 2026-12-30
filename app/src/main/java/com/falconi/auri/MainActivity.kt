@@ -118,14 +118,19 @@ private fun AuriApp() {
                 val root = File(context.filesDir, "tesseract")
                 val data = File(root, "tessdata")
                 data.mkdirs()
-                val model = File(data, "rus.traineddata")
-                if (!model.exists() || model.length() < 1_000_000L) {
-                    context.assets.open("tessdata/rus.traineddata").use { input ->
-                        model.outputStream().use { output -> input.copyTo(output) }
+                listOf("eng", "rus").forEach { language ->
+                    val model = File(data, "$language.traineddata")
+                    if (!model.exists() || model.length() < 1_000_000L) {
+                        context.assets.open("tessdata/$language.traineddata").use { input ->
+                            model.outputStream().use { output -> input.copyTo(output) }
+                        }
                     }
                 }
                 val api = TessBaseAPI()
-                if (api.init(root.absolutePath, "rus")) api else null
+                if (api.init(root.absolutePath, "eng+rus")) {
+                    api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
+                    api
+                } else null
             } catch (_: Exception) { null }
         }
         ocrEngine = result
