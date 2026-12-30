@@ -148,6 +148,18 @@ private fun AuriApp() {
         onDispose { ocrEngine?.recycle() }
     }
 
+    fun onRecognized(text: String) {
+        val clean = text.replace(Regex("\\s+"), " ").trim()
+        if (clean.isNotBlank() && clean != recognizedText) {
+            recognizedText = clean
+            if (ttsReady && clean != lastSpoken) {
+                lastSpoken = clean
+                tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "auri_subtitle")
+            }
+        }
+    }
+
+
     LaunchedEffect(selectedTab, source, running, ocrEngine) {
         if (selectedTab == 0 && source == "Тест диалога" && running && ocrEngine != null) {
             val dialogue = listOf(
@@ -177,18 +189,6 @@ private fun AuriApp() {
             }
         }
     }
-
-    fun onRecognized(text: String) {
-        val clean = text.replace(Regex("\\s+"), " ").trim()
-        if (clean.isNotBlank() && clean != recognizedText) {
-            recognizedText = clean
-            if (ttsReady && clean != lastSpoken) {
-                lastSpoken = clean
-                tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "auri_subtitle")
-            }
-        }
-    }
-
     val blue = Color(0xFF3978F6)
     MaterialTheme(colorScheme = lightColorScheme(primary = blue)) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFFF5F7FB)) {
@@ -407,6 +407,7 @@ private fun CameraPreview(
                                     val r = if (fullFrame) rotated.width else (activeArea.right * rotated.width).toInt().coerceIn(l + 1, rotated.width)
                                     val b = if (fullFrame) rotated.height else (activeArea.bottom * rotated.height).toInt().coerceIn(t + 1, rotated.height)
                                     val crop = Bitmap.createBitmap(rotated, l, t, r - l, b - t)
+                                    engine.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
                                     engine.setImage(crop)
                                     val text = engine.utF8Text ?: ""
                                     crop.recycle()
