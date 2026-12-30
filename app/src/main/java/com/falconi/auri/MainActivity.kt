@@ -78,6 +78,25 @@ private fun engineLanguage(engine: TextToSpeech?): Int =
     try { engine?.setLanguage(Locale("ru", "RU")) ?: TextToSpeech.LANG_MISSING_DATA }
     catch (_: Exception) { TextToSpeech.LANG_MISSING_DATA }
 
+// Remove OCR noise before showing or speaking subtitles.
+private fun cleanOcrText(raw: String): String {
+    val normalized = raw
+        .replace('’', '\'')
+        .replace('“', '"').replace('”', '"')
+        .replace(Regex("[^\\p{L}\\p{N}\\s.,!?;:'\"()\\-—…]"), " ")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+    return normalized
+        .split(Regex("(?<=[.!?])\\s+|\\n+"))
+        .map { it.trim().replace(Regex("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}.,!?…]+$"), "") }
+        .filter { line ->
+            val words = line.split(Regex("\\s+")).filter { it.isNotBlank() }
+            words.isNotEmpty() && words.any { it.any(Char::isLetter) } &&
+                words.none { it.length == 1 && !it[0].isLetter() }
+        }
+        .joinToString(" ")
+}
+
 @Composable
 private fun AuriApp() {
     val context = LocalContext.current
@@ -156,7 +175,7 @@ private fun AuriApp() {
     }
 
     fun onRecognized(text: String) {
-        val clean = text.replace(Regex("\\s+"), " ").trim()
+        val clean = cleanOcrText(text)
         if (clean.isNotBlank() && clean != recognizedText) {
             recognizedText = clean
             if (ttsReady && clean != lastSpoken) {
@@ -188,8 +207,9 @@ private fun AuriApp() {
                         synchronized(engine) {
                             engine.setImage(frame)
                             val text = engine.utF8Text ?: ""
+                            val confidence = engine.meanConfidence()
                             engine.clear()
-                            text
+                            if (confidence >= 55) text else ""
                         }
                     }.orEmpty()
                 }
@@ -451,8 +471,9 @@ private fun CameraPreview(
                                         if (cameraActive.get()) {
                                             engine.setImage(cropFrame)
                                             val text = engine.utF8Text ?: ""
+                                            val confidence = engine.meanConfidence()
                                             engine.clear()
-                                            if (text.isNotBlank() && cameraActive.get()) {
+                                            if (confidence >= 55 && cleanOcrText(text).isNotBlank() && cameraActive.get()) {
                                                 ContextCompat.getMainExecutor(ctx).execute {
                                                     if (cameraActive.get()) currentOnText(text)
                                                 }
