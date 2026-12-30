@@ -87,7 +87,7 @@ private fun AuriApp() {
     var lastSpoken by remember { mutableStateOf("") }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var selectedTab by remember { mutableStateOf(0) }
-    var source by remember { mutableStateOf("Тест диалога") }
+    var source by remember { mutableStateOf("Тест OCR") }
     var testFrame by remember { mutableStateOf<Bitmap?>(null) }
     var testSpeaker by remember { mutableStateOf("Мужчина") }
     var running by remember { mutableStateOf(false) }
@@ -161,7 +161,7 @@ private fun AuriApp() {
 
 
     LaunchedEffect(selectedTab, source, running, ocrEngine) {
-        if (selectedTab == 0 && source == "Тест диалога" && running && ocrEngine != null) {
+        if (selectedTab == 0 && source == "Тест OCR" && running && ocrEngine != null) {
             val dialogue = listOf(
                 "Мужчина" to "Куда ты идёшь? Нам нужно поговорить.",
                 "Женщина" to "Я же сказала, что не вернусь.",
@@ -209,7 +209,7 @@ private fun AuriApp() {
                     0 -> {
                         Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFFE8EDF5), RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
                             when (source) {
-                                "Тест диалога" -> {
+                                "Тест OCR" -> {
                                     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                         Text("ТЕСТОВЫЙ ДИАЛОГ • $testSpeaker", color = Color(0xFF64748B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                         Spacer(Modifier.height(14.dp))
@@ -218,7 +218,7 @@ private fun AuriApp() {
                                         } ?: Text("Нажми «Начать захват»", color = Color(0xFF64748B))
                                     }
                                 }
-                                "Камера", "Тест OCR" -> {
+                                "Камера" -> {
                                     if (cameraGranted && running && ocrEngine != null) {
                                         CameraPreview(
                                             modifier = Modifier.fillMaxSize(),
@@ -256,14 +256,14 @@ private fun AuriApp() {
                         ) { Text("Проверить русский голос") }
                         Spacer(Modifier.height(10.dp))
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            listOf("HDMI", "Камера", "Тест OCR", "Тест диалога").forEach { item ->
+                            listOf("HDMI", "Камера", "Тест OCR").forEach { item ->
                                 FilterChip(selected = source == item, onClick = { source = item; running = false }, label = { Text(item) })
                             }
                         }
                         Spacer(Modifier.height(10.dp))
                         Button(
                             onClick = {
-                                if ((source == "Камера" || source == "Тест OCR") && !cameraGranted) cameraPermission.launch(Manifest.permission.CAMERA)
+                                if (source == "Камера" && !cameraGranted) cameraPermission.launch(Manifest.permission.CAMERA)
                                 else running = !running
                             },
                             modifier = Modifier.fillMaxWidth().height(54.dp),
@@ -273,7 +273,7 @@ private fun AuriApp() {
                             Text(if (running) "ОСТАНОВИТЬ ЗАХВАТ" else "НАЧАТЬ ЗАХВАТ", fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text(if (!running) "Захват остановлен" else if (source == "Тест диалога") "Тестовый диалог воспроизводится" else "Камера активна • наведи её на субтитры", modifier = Modifier.align(Alignment.CenterHorizontally), color = Color(0xFF718096), fontSize = 12.sp)
+                        Text(if (!running) "Захват остановлен" else if (source == "Тест OCR") "Тестовый диалог воспроизводится" else "Камера активна • наведи её на субтитры", modifier = Modifier.align(Alignment.CenterHorizontally), color = Color(0xFF718096), fontSize = 12.sp)
                     }
                     1 -> Text("Русская озвучка включается автоматически при распознавании", color = Color(0xFF64748B))
                     2 -> Text("Последняя распознанная фраза: $recognizedText", color = Color(0xFF64748B))
