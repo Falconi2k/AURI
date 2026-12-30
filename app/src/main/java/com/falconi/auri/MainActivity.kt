@@ -9,6 +9,7 @@ import android.graphics.Matrix
 import android.graphics.Rect as AndroidRect
 import android.graphics.YuvImage
 import android.os.Bundle
+import android.util.Size
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -51,6 +52,7 @@ import java.io.File
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -378,56 +380,93 @@ private fun CameraPreview(
     val currentOnText by rememberUpdatedState(onText)
     val analyzerExecutor = remember { Executors.newSingleThreadExecutor() }
     val lastRun = remember { AtomicLong(0L) }
-    DisposableEffect(Unit) { onDispose { analyzerExecutor.shutdown() } }
+    val cameraProviderRef = remember { AtomicReference<ProcessCameraProvider?>(null) }
+
+    DisposableEffect(lifecycleOwner) {
+        onDispose {
+            cameraProviderRef.getAndSet(null)?.unbindAll()
+            analyzerExecutor.shutdownNow()
+        }
+    }
+
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
-            val view = PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
+            val view = PreviewView(ctx).apply {
+                scaleType = PreviewView.ScaleType.FILL_CENTER
+            }
             val future = ProcessCameraProvider.getInstance(ctx)
             future.addListener({
                 try {
                     val provider = future.get()
-                    val preview = Preview.Builder().build().also { it.setSurfaceProvider(view.surfaceProvider) }
+                    cameraProviderRef.set(provider)
+                    val preview = Preview.Builder()
+                        .setTargetResolution(Size(960, 540))
+                        .build()
+                        .also { it.setSurfaceProvider(view.surfaceProvider) }
+
                     val analysis = ImageAnalysis.Builder()
+                        .setTargetResolution(Size(640, 480))
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .build()
+
                     analysis.setAnalyzer(analyzerExecutor) { image ->
-                        val now = System.currentTimeMillis()
-                        if (now - lastRun.get() >= 550L) {
-                            lastRun.set(now)
-                            try {
-                                val bitmap = image.toBitmapSafe()
+                        var bitmap: Bitmap? = null
+                        var rotated: Bitmap? = null
+                        var crop: Bitmap? = null
+                        try {
+                            val now = System.currentTimeMillis()
+                            if (now - lastRun.get() >= 900L) {
+                                lastRun.set(now)
+                                bitmap = image.toBitmapSafe()
                                 if (bitmap != null) {
-                                    val rotated = if (image.imageInfo.rotationDegrees != 0) {
-                                        Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(image.imageInfo.rotationDegrees.toFloat()) }, true).also { if (it !== bitmap) bitmap.recycle() }
+                                    rotated = if (image.imageInfo.rotationDegrees != 0) {
+                                        Bitmap.createBitmap(
+                                            bitmap!!, 0, 0, bitmap!!.width, bitmap!!.height,
+                                            Matrix().apply { postRotate(image.imageInfo.rotationDegrees.toFloat()) },
+                                            true
+                                        )
                                     } else bitmap
+
+                                    val frame = rotated!!
                                     val activeArea = currentArea
-                                    val l = if (fullFrame) 0 else (activeArea.left * rotated.width).toInt().coerceIn(0, rotated.width - 1)
-                                    val t = if (fullFrame) 0 else (activeArea.top * rotated.height).toInt().coerceIn(0, rotated.height - 1)
-                                    val r = if (fullFrame) rotated.width else (activeArea.right * rotated.width).toInt().coerceIn(l + 1, rotated.width)
-                                    val b = if (fullFrame) rotated.height else (activeArea.bottom * rotated.height).toInt().coerceIn(t + 1, rotated.height)
-                                    val crop = Bitmap.createBitmap(rotated, l, t, r - l, b - t)
-                                    engine.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
-                                    engine.setImage(crop)
-                                    val text = engine.utF8Text ?: ""
-                                    crop.recycle()
-                                    if (rotated !== bitmap) rotated.recycle()
-                                    ContextCompat.getMainExecutor(ctx).execute { currentOnText(text) }
+                                    val l = if (fullFrame) 0 else (activeArea.left * frame.width).toInt().coerceIn(0, frame.width - 1)
+                                    val t = if (fullFrame) 0 else (activeArea.top * frame.height).toInt().coerceIn(0, frame.height - 1)
+                                    val r = if (fullFrame) frame.width else (activeArea.right * frame.width).toInt().coerceIn(l + 1, frame.width)
+                                    val b = if (fullFrame) frame.height else (activeArea.bottom * frame.height).toInt().coerceIn(t + 1, frame.height)
+                                    crop = Bitmap.createBitmap(frame, l, t, r - l, b - t)
+
+                                    synchronized(engine) {
+                                        engine.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
+                                        engine.setImage(crop)
+                                        val text = engine.utF8Text ?: ""
+                                        engine.clear()
+                                        if (text.isNotBlank()) {
+                                            ContextCompat.getMainExecutor(ctx).execute { currentOnText(text) }
+                                        }
+                                    }
                                 }
-                            } catch (_: Exception) { }
+                            }
+                        } catch (_: Exception) {
+                        } finally {
+                            if (crop != null && crop !== rotated && crop !== bitmap && !crop!!.isRecycled) crop!!.recycle()
+                            if (rotated != null && rotated !== bitmap && !rotated!!.isRecycled) rotated!!.recycle()
+                            if (bitmap != null && !bitmap!!.isRecycled) bitmap!!.recycle()
+                            image.close()
                         }
-                        image.close()
                     }
+
                     provider.unbindAll()
                     provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
-                } catch (_: Exception) { }
+                } catch (_: Exception) {
+                    cameraProviderRef.getAndSet(null)?.unbindAll()
+                }
             }, ContextCompat.getMainExecutor(ctx))
             view
         },
         update = { }
     )
 }
-
 
 private fun makeTestSubtitleBitmap(text: String): Bitmap {
     val width = 1280
