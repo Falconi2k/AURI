@@ -2,6 +2,12 @@ package com.falconi.auri
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageFormat
+import android.graphics.Matrix
+import android.graphics.Rect as AndroidRect
+import android.graphics.YuvImage
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
@@ -9,19 +15,25 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -30,8 +42,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.googlecode.tesseract.android.TessBaseAPI
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -39,6 +54,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { AuriApp() }
+    }
+}
+
+private data class SubtitleArea(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    fun normalized(): SubtitleArea {
+        val l = left.coerceIn(0f, 1f)
+        val t = top.coerceIn(0f, 1f)
+        val r = right.coerceIn(l + 0.05f, 1f)
+        val b = bottom.coerceIn(t + 0.04f, 1f)
+        return SubtitleArea(l, t, r, b)
     }
 }
 
@@ -52,10 +77,14 @@ private fun AuriApp() {
     var ttsReady by remember { mutableStateOf(false) }
     var ttsStatus by remember { mutableStateOf("Запуск системной озвучки…") }
     var ocrStatus by remember { mutableStateOf("Подготовка офлайн OCR…") }
+    var ocrEngine by remember { mutableStateOf<TessBaseAPI?>(null) }
+    var recognizedText by remember { mutableStateOf("Здесь появится распознанный текст") }
+    var lastSpoken by remember { mutableStateOf("") }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var selectedTab by remember { mutableStateOf(0) }
     var source by remember { mutableStateOf("Тест") }
     var running by remember { mutableStateOf(false) }
+    var area by remember { mutableStateOf(SubtitleArea(0.06f, 0.68f, 0.94f, 0.94f)) }
     var cameraGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
@@ -84,7 +113,7 @@ private fun AuriApp() {
     }
 
     LaunchedEffect(context) {
-        ocrStatus = withContext(Dispatchers.IO) {
+        val result = withContext(Dispatchers.IO) {
             try {
                 val root = File(context.filesDir, "tesseract")
                 val data = File(root, "tessdata")
@@ -96,11 +125,24 @@ private fun AuriApp() {
                     }
                 }
                 val api = TessBaseAPI()
-                val ready = api.init(root.absolutePath, "rus")
-                api.recycle()
-                if (ready) "Русская OCR-модель загружена офлайн" else "Не удалось загрузить OCR-модель"
-            } catch (error: Exception) {
-                "Ошибка OCR: ${error.message ?: "неизвестная ошибка"}"
+                if (api.init(root.absolutePath, "rus")) api else null
+            } catch (_: Exception) { null }
+        }
+        ocrEngine = result
+        ocrStatus = if (result != null) "Офлайн распознавание готово" else "Не удалось запустить OCR"
+    }
+
+    DisposableEffect(ocrEngine) {
+        onDispose { ocrEngine?.recycle() }
+    }
+
+    fun onRecognized(text: String) {
+        val clean = text.replace(Regex("\\s+"), " ").trim()
+        if (clean.isNotBlank() && clean != recognizedText) {
+            recognizedText = clean
+            if (ttsReady && clean != lastSpoken) {
+                lastSpoken = clean
+                tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "auri_subtitle")
             }
         }
     }
@@ -120,18 +162,26 @@ private fun AuriApp() {
                         FilterChip(selected = selectedTab == index, onClick = { selectedTab = index }, label = { Text(label) })
                     }
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(14.dp))
                 when (selectedTab) {
                     0 -> {
                         Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFFE8EDF5), RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
                             when (source) {
                                 "Тест" -> TestPreview()
                                 "Камера" -> {
-                                    if (cameraGranted) {
-                                        if (running) CameraPreview(Modifier.fillMaxSize())
-                                        else Text("Нажми «Начать захват»", color = Color(0xFF64748B))
-                                    } else {
+                                    if (cameraGranted && running && ocrEngine != null) {
+                                        CameraPreview(
+                                            modifier = Modifier.fillMaxSize(),
+                                            engine = ocrEngine!!,
+                                            area = area,
+                                            onText = ::onRecognized
+                                        )
+                                    } else if (!cameraGranted) {
                                         Text("Для камеры нужно разрешение", color = Color(0xFF64748B))
+                                    } else if (ocrEngine == null) {
+                                        Text("Загружается OCR-модель…", color = Color(0xFF64748B))
+                                    } else {
+                                        Text("Нажми «Начать захват»", color = Color(0xFF64748B))
                                     }
                                 }
                                 else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -139,50 +189,94 @@ private fun AuriApp() {
                                     Text("Подключи USB-карту захвата", color = Color(0xFF94A3B8), fontSize = 12.sp)
                                 }
                             }
+                            if (source == "Камера" && running) {
+                                AreaSelector(area = area, onAreaChange = { area = it }, modifier = Modifier.fillMaxSize())
+                            }
                         }
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(8.dp))
                         Text(ocrStatus, color = Color(0xFF64748B), fontSize = 12.sp)
                         Text(ttsStatus, color = Color(0xFF64748B), fontSize = 12.sp)
+                        Text("Распознано: $recognizedText", color = Color(0xFF17243A), fontSize = 13.sp, maxLines = 2)
+                        Spacer(Modifier.height(8.dp))
                         OutlinedButton(
                             onClick = { tts?.speak("Проверка озвучки AURI", TextToSpeech.QUEUE_FLUSH, null, "auri_test") },
                             enabled = ttsReady,
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Проверить русский голос") }
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             listOf("HDMI", "Камера", "Тест").forEach { item ->
                                 FilterChip(selected = source == item, onClick = { source = item; running = false }, label = { Text(item) })
                             }
                         }
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(10.dp))
                         Button(
                             onClick = {
                                 if (source == "Камера" && !cameraGranted) cameraPermission.launch(Manifest.permission.CAMERA)
                                 else running = !running
                             },
-                            modifier = Modifier.fillMaxWidth().height(58.dp),
+                            modifier = Modifier.fillMaxWidth().height(54.dp),
                             shape = RoundedCornerShape(18.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = if (running) Color(0xFFE34B55) else blue)
                         ) {
                             Text(if (running) "ОСТАНОВИТЬ ЗАХВАТ" else "НАЧАТЬ ЗАХВАТ", fontWeight = FontWeight.Bold)
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            when {
-                                running -> if (source == "Камера") "Камера активна" else "Тестовый просмотр активен"
-                                else -> "Захват остановлен"
-                            },
-                            modifier = Modifier.align(Alignment.CenterHorizontally),
-                            color = Color(0xFF718096), fontSize = 12.sp
-                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(if (running) "Камера активна • перетащи рамку на субтитры" else "Захват остановлен", modifier = Modifier.align(Alignment.CenterHorizontally), color = Color(0xFF718096), fontSize = 12.sp)
                     }
-                    1 -> Text("Настройки озвучки появятся здесь", color = Color(0xFF64748B))
-                    2 -> Text("История фраз появится здесь", color = Color(0xFF64748B))
+                    1 -> Text("Русская озвучка включается автоматически при распознавании", color = Color(0xFF64748B))
+                    2 -> Text("Последняя распознанная фраза: $recognizedText", color = Color(0xFF64748B))
                     else -> Text("Обновления AURI")
                 }
                 UpdateControl(showDetails = selectedTab == 3)
             }
         }
+    }
+}
+
+@Composable
+private fun AreaSelector(area: SubtitleArea, onAreaChange: (SubtitleArea) -> Unit, modifier: Modifier = Modifier) {
+    var start by remember { mutableStateOf(Offset.Zero) }
+    var moving by remember { mutableStateOf(false) }
+    Canvas(
+        modifier.pointerInput(area) {
+            detectDragGestures(
+                onDragStart = { point ->
+                    start = point
+                    val l = area.left * size.width
+                    val t = area.top * size.height
+                    val r = area.right * size.width
+                    val b = area.bottom * size.height
+                    moving = point.x in l..r && point.y in t..b
+                    if (!moving) onAreaChange(SubtitleArea(point.x / size.width, point.y / size.height, point.x / size.width + 0.05f, point.y / size.height + 0.05f).normalized())
+                },
+                onDrag = { change, delta ->
+                    change.consume()
+                    val w = size.width.toFloat().coerceAtLeast(1f)
+                    val h = size.height.toFloat().coerceAtLeast(1f)
+                    if (moving) {
+                        val dx = delta.x / w
+                        val dy = delta.y / h
+                        val width = area.right - area.left
+                        val height = area.bottom - area.top
+                        val left = (area.left + dx).coerceIn(0f, 1f - width)
+                        val top = (area.top + dy).coerceIn(0f, 1f - height)
+                        onAreaChange(SubtitleArea(left, top, left + width, top + height))
+                    } else {
+                        onAreaChange(SubtitleArea(start.x / w, start.y / h, change.position.x / w, change.position.y / h).let {
+                            SubtitleArea(minOf(it.left, it.right), minOf(it.top, it.bottom), maxOf(it.left, it.right), maxOf(it.top, it.bottom)).normalized()
+                        })
+                    }
+                }
+            )
+        }
+    ) {
+        val l = area.left * size.width
+        val t = area.top * size.height
+        val r = area.right * size.width
+        val b = area.bottom * size.height
+        drawRect(Color(0x553978F6))
+        drawRect(Color(0xFF58A6FF), topLeft = Offset(l, t), size = androidx.compose.ui.geometry.Size(r - l, b - t), style = Stroke(width = 3.dp.toPx()))
     }
 }
 
@@ -193,15 +287,15 @@ private fun TestPreview() {
             val step = 42.dp.toPx()
             var x = 0f
             while (x < size.width) {
-                drawLine(Color(0xFF2B3B55), androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 1f)
+                drawLine(Color(0xFF2B3B55), Offset(x, 0f), Offset(x, size.height), 1f)
                 x += step
             }
             var y = 0f
             while (y < size.height) {
-                drawLine(Color(0xFF2B3B55), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 1f)
+                drawLine(Color(0xFF2B3B55), Offset(0f, y), Offset(size.width, y), 1f)
                 y += step
             }
-            drawRoundRect(Color(0xFF58A6FF), style = Stroke(width = 3.dp.toPx()), topLeft = androidx.compose.ui.geometry.Offset(size.width * .08f, size.height * .68f), size = androidx.compose.ui.geometry.Size(size.width * .84f, size.height * .22f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
+            drawRoundRect(Color(0xFF58A6FF), style = Stroke(width = 3.dp.toPx()), topLeft = Offset(size.width * .08f, size.height * .68f), size = androidx.compose.ui.geometry.Size(size.width * .84f, size.height * .22f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("AURI • TEST", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
@@ -214,9 +308,17 @@ private fun TestPreview() {
 }
 
 @Composable
-private fun CameraPreview(modifier: Modifier = Modifier) {
+private fun CameraPreview(
+    modifier: Modifier = Modifier,
+    engine: TessBaseAPI,
+    area: SubtitleArea,
+    onText: (String) -> Unit
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val analyzerExecutor = remember { Executors.newSingleThreadExecutor() }
+    val lastRun = remember { AtomicLong(0L) }
+    DisposableEffect(Unit) { onDispose { analyzerExecutor.shutdown() } }
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
@@ -226,12 +328,71 @@ private fun CameraPreview(modifier: Modifier = Modifier) {
                 try {
                     val provider = future.get()
                     val preview = Preview.Builder().build().also { it.setSurfaceProvider(view.surfaceProvider) }
+                    val analysis = ImageAnalysis.Builder()
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .build()
+                    analysis.setAnalyzer(analyzerExecutor) { image ->
+                        val now = System.currentTimeMillis()
+                        if (now - lastRun.get() >= 550L) {
+                            lastRun.set(now)
+                            try {
+                                val bitmap = image.toBitmapSafe()
+                                if (bitmap != null) {
+                                    val rotated = if (image.imageInfo.rotationDegrees != 0) {
+                                        Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(image.imageInfo.rotationDegrees.toFloat()) }, true).also { if (it !== bitmap) bitmap.recycle() }
+                                    } else bitmap
+                                    val l = (area.left * rotated.width).toInt().coerceIn(0, rotated.width - 1)
+                                    val t = (area.top * rotated.height).toInt().coerceIn(0, rotated.height - 1)
+                                    val r = (area.right * rotated.width).toInt().coerceIn(l + 1, rotated.width)
+                                    val b = (area.bottom * rotated.height).toInt().coerceIn(t + 1, rotated.height)
+                                    val crop = Bitmap.createBitmap(rotated, l, t, r - l, b - t)
+                                    engine.setImage(crop)
+                                    val text = engine.utF8Text ?: ""
+                                    crop.recycle()
+                                    if (rotated !== bitmap) rotated.recycle()
+                                    ContextCompat.getMainExecutor(ctx).execute { onText(text) }
+                                }
+                            } catch (_: Exception) { }
+                        }
+                        image.close()
+                    }
                     provider.unbindAll()
-                    provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview)
+                    provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
                 } catch (_: Exception) { }
             }, ContextCompat.getMainExecutor(ctx))
             view
         },
         update = { }
     )
+}
+
+private fun ImageProxy.toBitmapSafe(): Bitmap? {
+    val image = image ?: return null
+    if (image.format != ImageFormat.YUV_420_888) return null
+    val y = planes[0]
+    val u = planes[1]
+    val v = planes[2]
+    val width = image.width
+    val height = image.height
+    val nv21 = ByteArray(width * height * 3 / 2)
+    var output = 0
+    val yBuffer = y.buffer.duplicate()
+    for (row in 0 until height) {
+        val rowStart = row * y.rowStride
+        for (col in 0 until width) nv21[output++] = yBuffer.get(rowStart + col * y.pixelStride)
+    }
+    val chromaHeight = height / 2
+    val chromaWidth = width / 2
+    val uBuffer = u.buffer.duplicate()
+    val vBuffer = v.buffer.duplicate()
+    for (row in 0 until chromaHeight) {
+        for (col in 0 until chromaWidth) {
+            nv21[output++] = vBuffer.get(row * v.rowStride + col * v.pixelStride)
+            nv21[output++] = uBuffer.get(row * u.rowStride + col * u.pixelStride)
+        }
+    }
+    val stream = ByteArrayOutputStream()
+    YuvImage(nv21, ImageFormat.NV21, width, height, null).compressToJpeg(AndroidRect(0, 0, width, height), 78, stream)
+    val bytes = stream.toByteArray()
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
 }
