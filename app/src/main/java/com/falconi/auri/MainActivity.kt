@@ -178,8 +178,9 @@ private fun AuriApp() {
                     }
                     1 -> Text("Настройки озвучки появятся здесь", color = Color(0xFF64748B))
                     2 -> Text("История фраз появится здесь", color = Color(0xFF64748B))
-                    else -> UpdateControl()
+                    else -> Text("Обновления AURI")
                 }
+                UpdateControl(showDetails = selectedTab == 3)
             }
         }
     }
