@@ -36,7 +36,9 @@ jobs:
       - name: Prepare offline Russian OCR model
         run: |
           mkdir -p app/src/main/assets/tessdata
+          curl -L --fail --retry 3 https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata -o app/src/main/assets/tessdata/eng.traineddata
           curl -L --fail --retry 3 https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/rus.traineddata -o app/src/main/assets/tessdata/rus.traineddata
+          test -s app/src/main/assets/tessdata/eng.traineddata
           test -s app/src/main/assets/tessdata/rus.traineddata
       - name: Build signed APK
         run: gradle assembleDebug --no-daemon
