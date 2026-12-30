@@ -21,9 +21,12 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -48,6 +52,7 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
@@ -82,7 +87,9 @@ private fun AuriApp() {
     var lastSpoken by remember { mutableStateOf("") }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var selectedTab by remember { mutableStateOf(0) }
-    var source by remember { mutableStateOf("Тест OCR") }
+    var source by remember { mutableStateOf("Тест диалога") }
+    var testFrame by remember { mutableStateOf<Bitmap?>(null) }
+    var testSpeaker by remember { mutableStateOf("Мужчина") }
     var running by remember { mutableStateOf(false) }
     var area by remember { mutableStateOf(SubtitleArea(0.06f, 0.68f, 0.94f, 0.94f)) }
     var cameraGranted by remember {
@@ -141,6 +148,36 @@ private fun AuriApp() {
         onDispose { ocrEngine?.recycle() }
     }
 
+    LaunchedEffect(selectedTab, source, running, ocrEngine) {
+        if (selectedTab == 0 && source == "Тест диалога" && running && ocrEngine != null) {
+            val dialogue = listOf(
+                "Мужчина" to "Where are you going? We need to talk.",
+                "Женщина" to "I told you, I am not going back.",
+                "Мужчина" to "You do not understand what is happening.",
+                "Женщина" to "Then explain it to me. Right now.",
+                "Мужчина" to "There is no time. They are already here.",
+                "Женщина" to "Fine. I am listening. What is the plan?"
+            )
+            var index = 0
+            while (true) {
+                val (speaker, line) = dialogue[index % dialogue.size]
+                val frame = withContext(Dispatchers.Default) { makeTestSubtitleBitmap(line) }
+                testFrame = frame
+                testSpeaker = speaker
+                val recognized = withContext(Dispatchers.Default) {
+                    ocrEngine?.let { engine ->
+                        engine.setPageSegMode(TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK)
+                        engine.setImage(frame)
+                        engine.utF8Text ?: ""
+                    }.orEmpty()
+                }
+                onRecognized(recognized)
+                index++
+                delay(3200L)
+            }
+        }
+    }
+
     fun onRecognized(text: String) {
         val clean = text.replace(Regex("\\s+"), " ").trim()
         if (clean.isNotBlank() && clean != recognizedText) {
@@ -172,6 +209,15 @@ private fun AuriApp() {
                     0 -> {
                         Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFFE8EDF5), RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
                             when (source) {
+                                "Тест диалога" -> {
+                                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                        Text("ТЕСТОВЫЙ ДИАЛОГ • $testSpeaker", color = Color(0xFF64748B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Spacer(Modifier.height(14.dp))
+                                        testFrame?.let { frame ->
+                                            Image(bitmap = frame.asImageBitmap(), contentDescription = "Тестовые субтитры", modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+                                        } ?: Text("Нажми «Начать захват»", color = Color(0xFF64748B))
+                                    }
+                                }
                                 "Камера", "Тест OCR" -> {
                                     if (cameraGranted && running && ocrEngine != null) {
                                         CameraPreview(
@@ -209,15 +255,15 @@ private fun AuriApp() {
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Проверить русский голос") }
                         Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            listOf("HDMI", "Камера", "Тест OCR").forEach { item ->
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            listOf("HDMI", "Камера", "Тест OCR", "Тест диалога").forEach { item ->
                                 FilterChip(selected = source == item, onClick = { source = item; running = false }, label = { Text(item) })
                             }
                         }
                         Spacer(Modifier.height(10.dp))
                         Button(
                             onClick = {
-                                if (source != "HDMI" && !cameraGranted) cameraPermission.launch(Manifest.permission.CAMERA)
+                                if ((source == "Камера" || source == "Тест OCR") && !cameraGranted) cameraPermission.launch(Manifest.permission.CAMERA)
                                 else running = !running
                             },
                             modifier = Modifier.fillMaxWidth().height(54.dp),
@@ -227,7 +273,7 @@ private fun AuriApp() {
                             Text(if (running) "ОСТАНОВИТЬ ЗАХВАТ" else "НАЧАТЬ ЗАХВАТ", fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text(if (running) "Камера активна • перетащи рамку на субтитры" else "Захват остановлен", modifier = Modifier.align(Alignment.CenterHorizontally), color = Color(0xFF718096), fontSize = 12.sp)
+                        Text(if (!running) "Захват остановлен" else if (source == "Тест диалога") "Тестовый диалог воспроизводится" else "Камера активна • наведи её на субтитры", modifier = Modifier.align(Alignment.CenterHorizontally), color = Color(0xFF718096), fontSize = 12.sp)
                     }
                     1 -> Text("Русская озвучка включается автоматически при распознавании", color = Color(0xFF64748B))
                     2 -> Text("Последняя распознанная фраза: $recognizedText", color = Color(0xFF64748B))
@@ -379,6 +425,43 @@ private fun CameraPreview(
         },
         update = { }
     )
+}
+
+
+private fun makeTestSubtitleBitmap(text: String): Bitmap {
+    val width = 1280
+    val height = 300
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    canvas.drawColor(android.graphics.Color.rgb(18, 25, 38))
+    val panel = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(5, 8, 14)
+        alpha = 235
+    }
+    canvas.drawRoundRect(36f, 36f, width - 36f, height - 36f, 24f, 24f, panel)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        textSize = 54f
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        textAlign = android.graphics.Paint.Align.CENTER
+    }
+    val words = text.split(" ")
+    val lines = mutableListOf<String>()
+    var line = ""
+    for (word in words) {
+        val candidate = if (line.isEmpty()) word else "$line $word"
+        if (paint.measureText(candidate) > width - 150 && line.isNotEmpty()) {
+            lines.add(line)
+            line = word
+        } else line = candidate
+    }
+    if (line.isNotEmpty()) lines.add(line)
+    val lineHeight = 70f
+    val startY = height / 2f - (lines.size - 1) * lineHeight / 2f + 18f
+    lines.forEachIndexed { index, value ->
+        canvas.drawText(value, width / 2f, startY + index * lineHeight, paint)
+    }
+    return bitmap
 }
 
 private fun ImageProxy.toBitmapSafe(): Bitmap? {
