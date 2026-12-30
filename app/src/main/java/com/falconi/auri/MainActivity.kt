@@ -75,7 +75,7 @@ private fun AuriApp() {
                 }
                 val api = TessBaseAPI()
                 val ready = api.init(root.absolutePath, "rus")
-                api.end()
+                api.recycle()
                 if (ready) "Русская OCR-модель загружена офлайн" else "Не удалось загрузить OCR-модель"
             } catch (error: Exception) {
                 "Ошибка OCR: ${error.message ?: "неизвестная ошибка"}"
