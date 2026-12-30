@@ -134,7 +134,7 @@ private fun AuriApp() {
                     }
                     1 -> Text("Настройки озвучки появятся здесь", color = Color(0xFF64748B))
                     2 -> Text("История фраз появится здесь", color = Color(0xFF64748B))
-                    else -> Text("Настройки приложения появятся здесь", color = Color(0xFF64748B))
+                    else -> UpdateControl()
                 }
             }
         }
