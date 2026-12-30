@@ -243,34 +243,41 @@ private fun AuriApp() {
 private fun AreaSelector(area: SubtitleArea, onAreaChange: (SubtitleArea) -> Unit, modifier: Modifier = Modifier) {
     var start by remember { mutableStateOf(Offset.Zero) }
     var moving by remember { mutableStateOf(false) }
+    val liveArea by rememberUpdatedState(area)
     Canvas(
-        modifier.pointerInput(area) {
+        modifier.pointerInput(Unit) {
             detectDragGestures(
                 onDragStart = { point ->
                     start = point
-                    val l = area.left * size.width
-                    val t = area.top * size.height
-                    val r = area.right * size.width
-                    val b = area.bottom * size.height
+                    val a = liveArea
+                    val l = a.left * size.width
+                    val t = a.top * size.height
+                    val r = a.right * size.width
+                    val b = a.bottom * size.height
                     moving = point.x in l..r && point.y in t..b
-                    if (!moving) onAreaChange(SubtitleArea(point.x / size.width, point.y / size.height, point.x / size.width + 0.05f, point.y / size.height + 0.05f).normalized())
+                    if (!moving) {
+                        val x = (point.x / size.width).coerceIn(0f, 0.95f)
+                        val y = (point.y / size.height).coerceIn(0f, 0.96f)
+                        onAreaChange(SubtitleArea(x, y, x + 0.05f, y + 0.04f).normalized())
+                    }
                 },
                 onDrag = { change, delta ->
                     change.consume()
                     val w = size.width.toFloat().coerceAtLeast(1f)
                     val h = size.height.toFloat().coerceAtLeast(1f)
                     if (moving) {
-                        val dx = delta.x / w
-                        val dy = delta.y / h
-                        val width = area.right - area.left
-                        val height = area.bottom - area.top
-                        val left = (area.left + dx).coerceIn(0f, 1f - width)
-                        val top = (area.top + dy).coerceIn(0f, 1f - height)
+                        val a = liveArea
+                        val width = a.right - a.left
+                        val height = a.bottom - a.top
+                        val left = (a.left + delta.x / w).coerceIn(0f, 1f - width)
+                        val top = (a.top + delta.y / h).coerceIn(0f, 1f - height)
                         onAreaChange(SubtitleArea(left, top, left + width, top + height))
                     } else {
-                        onAreaChange(SubtitleArea(start.x / w, start.y / h, change.position.x / w, change.position.y / h).let {
-                            SubtitleArea(minOf(it.left, it.right), minOf(it.top, it.bottom), maxOf(it.left, it.right), maxOf(it.top, it.bottom)).normalized()
-                        })
+                        val x1 = (start.x / w).coerceIn(0f, 1f)
+                        val y1 = (start.y / h).coerceIn(0f, 1f)
+                        val x2 = (change.position.x / w).coerceIn(0f, 1f)
+                        val y2 = (change.position.y / h).coerceIn(0f, 1f)
+                        onAreaChange(SubtitleArea(minOf(x1, x2), minOf(y1, y2), maxOf(x1, x2), maxOf(y1, y2)).normalized())
                     }
                 }
             )
