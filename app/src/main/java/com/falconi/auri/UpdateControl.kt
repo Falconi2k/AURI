@@ -145,7 +145,8 @@ fun UpdateControl(showDetails: Boolean = true) {
 
     LaunchedEffect(Unit) { checkUpdates() }
 
-    if (showDetails) {
+    // Show update prompt globally as soon as a newer release is found.
+    if (showDetails || update?.available == true) {
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp),
         horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Обновления AURI")
