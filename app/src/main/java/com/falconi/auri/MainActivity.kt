@@ -275,7 +275,6 @@ private fun AreaSelector(area: SubtitleArea, onAreaChange: (SubtitleArea) -> Uni
         val t = area.top * size.height
         val r = area.right * size.width
         val b = area.bottom * size.height
-        drawRect(Color(0x553978F6))
         drawRect(Color(0xFF58A6FF), topLeft = Offset(l, t), size = androidx.compose.ui.geometry.Size(r - l, b - t), style = Stroke(width = 3.dp.toPx()))
     }
 }
@@ -316,6 +315,8 @@ private fun CameraPreview(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val currentArea by rememberUpdatedState(area)
+    val currentOnText by rememberUpdatedState(onText)
     val analyzerExecutor = remember { Executors.newSingleThreadExecutor() }
     val lastRun = remember { AtomicLong(0L) }
     DisposableEffect(Unit) { onDispose { analyzerExecutor.shutdown() } }
@@ -341,16 +342,17 @@ private fun CameraPreview(
                                     val rotated = if (image.imageInfo.rotationDegrees != 0) {
                                         Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(image.imageInfo.rotationDegrees.toFloat()) }, true).also { if (it !== bitmap) bitmap.recycle() }
                                     } else bitmap
-                                    val l = (area.left * rotated.width).toInt().coerceIn(0, rotated.width - 1)
-                                    val t = (area.top * rotated.height).toInt().coerceIn(0, rotated.height - 1)
-                                    val r = (area.right * rotated.width).toInt().coerceIn(l + 1, rotated.width)
-                                    val b = (area.bottom * rotated.height).toInt().coerceIn(t + 1, rotated.height)
+                                    val activeArea = currentArea
+                                    val l = (activeArea.left * rotated.width).toInt().coerceIn(0, rotated.width - 1)
+                                    val t = (activeArea.top * rotated.height).toInt().coerceIn(0, rotated.height - 1)
+                                    val r = (activeArea.right * rotated.width).toInt().coerceIn(l + 1, rotated.width)
+                                    val b = (activeArea.bottom * rotated.height).toInt().coerceIn(t + 1, rotated.height)
                                     val crop = Bitmap.createBitmap(rotated, l, t, r - l, b - t)
                                     engine.setImage(crop)
                                     val text = engine.utF8Text ?: ""
                                     crop.recycle()
                                     if (rotated !== bitmap) rotated.recycle()
-                                    ContextCompat.getMainExecutor(ctx).execute { onText(text) }
+                                    ContextCompat.getMainExecutor(ctx).execute { currentOnText(text) }
                                 }
                             } catch (_: Exception) { }
                         }
