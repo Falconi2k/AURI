@@ -163,12 +163,12 @@ private fun AuriApp() {
     LaunchedEffect(selectedTab, source, running, ocrEngine) {
         if (selectedTab == 0 && source == "Тест диалога" && running && ocrEngine != null) {
             val dialogue = listOf(
-                "Мужчина" to "Where are you going? We need to talk.",
-                "Женщина" to "I told you, I am not going back.",
-                "Мужчина" to "You do not understand what is happening.",
-                "Женщина" to "Then explain it to me. Right now.",
-                "Мужчина" to "There is no time. They are already here.",
-                "Женщина" to "Fine. I am listening. What is the plan?"
+                "Мужчина" to "Куда ты идёшь? Нам нужно поговорить.",
+                "Женщина" to "Я же сказала, что не вернусь.",
+                "Мужчина" to "Ты не понимаешь, что сейчас происходит.",
+                "Женщина" to "Тогда объясни мне. Прямо сейчас.",
+                "Мужчина" to "У нас нет времени. Они уже здесь.",
+                "Женщина" to "Хорошо. Я слушаю. Каков план?"
             )
             var index = 0
             while (true) {
