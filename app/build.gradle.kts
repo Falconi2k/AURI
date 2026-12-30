@@ -12,8 +12,24 @@ android {
         applicationId = "com.falconi.auri"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        val releaseNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = 1000 + releaseNumber
+        versionName = "1.0.$releaseNumber"
+    }
+
+    signingConfigs {
+        create("auri") {
+            storeFile = rootProject.file("app/auri-release.jks")
+            storePassword = "AuriUpdate2026!"
+            keyAlias = "auri"
+            keyPassword = "AuriUpdate2026!"
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("auri")
+        }
     }
 
     compileOptions {
