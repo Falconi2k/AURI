@@ -137,7 +137,7 @@ private fun AuriApp() {
                 }
                 val api = TessBaseAPI()
                 if (api.init(root.absolutePath, "eng+rus")) {
-                    api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
+                    api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK)
                     api
                 } else null
             } catch (_: Exception) { null }
@@ -146,8 +146,13 @@ private fun AuriApp() {
         ocrStatus = if (result != null) "Офлайн распознавание готово" else "Не удалось запустить OCR"
     }
 
-    DisposableEffect(ocrEngine) {
-        onDispose { ocrEngine?.recycle() }
+    val latestOcrEngine by rememberUpdatedState(ocrEngine)
+    DisposableEffect(Unit) {
+        onDispose {
+            latestOcrEngine?.let { engine ->
+                synchronized(engine) { engine.recycle() }
+            }
+        }
     }
 
     fun onRecognized(text: String) {
@@ -180,9 +185,12 @@ private fun AuriApp() {
                 testSpeaker = speaker
                 val recognized = withContext(Dispatchers.Default) {
                     ocrEngine?.let { engine ->
-                        engine.setPageSegMode(TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK)
-                        engine.setImage(frame)
-                        engine.utF8Text ?: ""
+                        synchronized(engine) {
+                            engine.setImage(frame)
+                            val text = engine.utF8Text ?: ""
+                            engine.clear()
+                            text
+                        }
                     }.orEmpty()
                 }
                 onRecognized(recognized)
@@ -380,10 +388,12 @@ private fun CameraPreview(
     val currentOnText by rememberUpdatedState(onText)
     val analyzerExecutor = remember { Executors.newSingleThreadExecutor() }
     val lastRun = remember { AtomicLong(0L) }
+    val cameraActive = remember { java.util.concurrent.atomic.AtomicBoolean(true) }
     val cameraProviderRef = remember { AtomicReference<ProcessCameraProvider?>(null) }
 
     DisposableEffect(lifecycleOwner) {
         onDispose {
+            cameraActive.set(false)
             cameraProviderRef.getAndSet(null)?.unbindAll()
             analyzerExecutor.shutdownNow()
         }
@@ -416,7 +426,7 @@ private fun CameraPreview(
                         var crop: Bitmap? = null
                         try {
                             val now = System.currentTimeMillis()
-                            if (now - lastRun.get() >= 900L) {
+                            if (cameraActive.get() && now - lastRun.get() >= 900L) {
                                 lastRun.set(now)
                                 bitmap = image.toBitmapSafe()
                                 if (bitmap != null) {
@@ -438,12 +448,15 @@ private fun CameraPreview(
                                     crop = cropFrame
 
                                     synchronized(engine) {
-                                        engine.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
-                                        engine.setImage(cropFrame)
-                                        val text = engine.utF8Text ?: ""
-                                        engine.clear()
-                                        if (text.isNotBlank()) {
-                                            ContextCompat.getMainExecutor(ctx).execute { currentOnText(text) }
+                                        if (cameraActive.get()) {
+                                            engine.setImage(cropFrame)
+                                            val text = engine.utF8Text ?: ""
+                                            engine.clear()
+                                            if (text.isNotBlank() && cameraActive.get()) {
+                                                ContextCompat.getMainExecutor(ctx).execute {
+                                                    if (cameraActive.get()) currentOnText(text)
+                                                }
+                                            }
                                         }
                                     }
                                 }
