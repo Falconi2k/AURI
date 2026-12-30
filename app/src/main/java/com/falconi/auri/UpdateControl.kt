@@ -71,7 +71,7 @@ private fun findAuriUpdate(context: Context): AuriUpdate {
 }
 
 @Composable
-fun UpdateControl() {
+fun UpdateControl(showDetails: Boolean = true) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val manager = remember { context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager }
@@ -145,6 +145,7 @@ fun UpdateControl() {
 
     LaunchedEffect(Unit) { checkUpdates() }
 
+    if (showDetails) {
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp),
         horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Обновления AURI")
@@ -179,5 +180,6 @@ fun UpdateControl() {
         OutlinedButton(enabled = !checking && !downloading, onClick = { checkUpdates() }) {
             Text("Проверить обновления")
         }
+    }
     }
 }
