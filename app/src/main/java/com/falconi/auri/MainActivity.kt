@@ -82,7 +82,7 @@ private fun AuriApp() {
     var lastSpoken by remember { mutableStateOf("") }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var selectedTab by remember { mutableStateOf(0) }
-    var source by remember { mutableStateOf("Тест") }
+    var source by remember { mutableStateOf("Тест OCR") }
     var running by remember { mutableStateOf(false) }
     var area by remember { mutableStateOf(SubtitleArea(0.06f, 0.68f, 0.94f, 0.94f)) }
     var cameraGranted by remember {
@@ -172,13 +172,13 @@ private fun AuriApp() {
                     0 -> {
                         Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFFE8EDF5), RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
                             when (source) {
-                                "Тест" -> TestPreview()
-                                "Камера" -> {
+                                "Камера", "Тест OCR" -> {
                                     if (cameraGranted && running && ocrEngine != null) {
                                         CameraPreview(
                                             modifier = Modifier.fillMaxSize(),
                                             engine = ocrEngine!!,
                                             area = area,
+                                            fullFrame = source == "Тест OCR",
                                             onText = ::onRecognized
                                         )
                                     } else if (!cameraGranted) {
@@ -210,14 +210,14 @@ private fun AuriApp() {
                         ) { Text("Проверить русский голос") }
                         Spacer(Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            listOf("HDMI", "Камера", "Тест").forEach { item ->
+                            listOf("HDMI", "Камера", "Тест OCR").forEach { item ->
                                 FilterChip(selected = source == item, onClick = { source = item; running = false }, label = { Text(item) })
                             }
                         }
                         Spacer(Modifier.height(10.dp))
                         Button(
                             onClick = {
-                                if (source == "Камера" && !cameraGranted) cameraPermission.launch(Manifest.permission.CAMERA)
+                                if (source != "HDMI" && !cameraGranted) cameraPermission.launch(Manifest.permission.CAMERA)
                                 else running = !running
                             },
                             modifier = Modifier.fillMaxWidth().height(54.dp),
@@ -323,6 +323,7 @@ private fun CameraPreview(
     modifier: Modifier = Modifier,
     engine: TessBaseAPI,
     area: SubtitleArea,
+    fullFrame: Boolean = false,
     onText: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -355,10 +356,10 @@ private fun CameraPreview(
                                         Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(image.imageInfo.rotationDegrees.toFloat()) }, true).also { if (it !== bitmap) bitmap.recycle() }
                                     } else bitmap
                                     val activeArea = currentArea
-                                    val l = (activeArea.left * rotated.width).toInt().coerceIn(0, rotated.width - 1)
-                                    val t = (activeArea.top * rotated.height).toInt().coerceIn(0, rotated.height - 1)
-                                    val r = (activeArea.right * rotated.width).toInt().coerceIn(l + 1, rotated.width)
-                                    val b = (activeArea.bottom * rotated.height).toInt().coerceIn(t + 1, rotated.height)
+                                    val l = if (fullFrame) 0 else (activeArea.left * rotated.width).toInt().coerceIn(0, rotated.width - 1)
+                                    val t = if (fullFrame) 0 else (activeArea.top * rotated.height).toInt().coerceIn(0, rotated.height - 1)
+                                    val r = if (fullFrame) rotated.width else (activeArea.right * rotated.width).toInt().coerceIn(l + 1, rotated.width)
+                                    val b = if (fullFrame) rotated.height else (activeArea.bottom * rotated.height).toInt().coerceIn(t + 1, rotated.height)
                                     val crop = Bitmap.createBitmap(rotated, l, t, r - l, b - t)
                                     engine.setImage(crop)
                                     val text = engine.utF8Text ?: ""
