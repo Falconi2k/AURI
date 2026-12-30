@@ -434,11 +434,12 @@ private fun CameraPreview(
                                     val t = if (fullFrame) 0 else (activeArea.top * frame.height).toInt().coerceIn(0, frame.height - 1)
                                     val r = if (fullFrame) frame.width else (activeArea.right * frame.width).toInt().coerceIn(l + 1, frame.width)
                                     val b = if (fullFrame) frame.height else (activeArea.bottom * frame.height).toInt().coerceIn(t + 1, frame.height)
-                                    crop = Bitmap.createBitmap(frame, l, t, r - l, b - t)
+                                    val cropFrame = Bitmap.createBitmap(frame, l, t, r - l, b - t)
+                                    crop = cropFrame
 
                                     synchronized(engine) {
                                         engine.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
-                                        engine.setImage(crop)
+                                        engine.setImage(cropFrame)
                                         val text = engine.utF8Text ?: ""
                                         engine.clear()
                                         if (text.isNotBlank()) {
