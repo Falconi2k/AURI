@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -30,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
@@ -78,6 +80,9 @@ fun UpdateControl(showDetails: Boolean = true) {
     var update by remember { mutableStateOf<AuriUpdate?>(null) }
     var checking by remember { mutableStateOf(true) }
     var downloading by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableStateOf(0f) }
+    var downloadedBytes by remember { mutableLongStateOf(0L) }
+    var totalBytes by remember { mutableLongStateOf(-1L) }
     var downloadId by remember { mutableLongStateOf(-1L) }
     var pendingUri by remember { mutableStateOf<Uri?>(null) }
     var message by remember { mutableStateOf("Проверяю обновления…") }
@@ -143,6 +148,30 @@ fun UpdateControl(showDetails: Boolean = true) {
         }
     }
 
+
+    LaunchedEffect(downloadId, downloading) {
+        if (downloadId < 0L || !downloading) return@LaunchedEffect
+        while (downloading) {
+            manager.query(DownloadManager.Query().setFilterById(downloadId))?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val downloadedIndex = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                    val totalIndex = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                    if (downloadedIndex >= 0) downloadedBytes = cursor.getLong(downloadedIndex)
+                    if (totalIndex >= 0) totalBytes = cursor.getLong(totalIndex)
+                    if (totalBytes > 0L) downloadProgress = (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+                    val statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                    if (statusIndex >= 0 && cursor.getInt(statusIndex) == DownloadManager.STATUS_FAILED) {
+                        downloading = false
+                        val reasonIndex = cursor.getColumnIndex(DownloadManager.COLUMN_REASON)
+                        val reason = if (reasonIndex >= 0) cursor.getInt(reasonIndex) else -1
+                        message = "Ошибка скачивания ($reason)"
+                    }
+                }
+            }
+            delay(350)
+        }
+    }
+
     LaunchedEffect(Unit) { checkUpdates() }
 
     // Show update prompt globally as soon as a newer release is found.
@@ -152,6 +181,10 @@ fun UpdateControl(showDetails: Boolean = true) {
         Text("Обновления AURI")
         Text(update?.let { "Установлена: v${it.installedVersion} · Последняя: v${it.latestVersion}" } ?: "Версия: проверка…")
         Text(message)
+        if (downloading) {
+            LinearProgressIndicator(progress = { downloadProgress }, modifier = Modifier.fillMaxWidth())
+            Text(if (totalBytes > 0L) "${(downloadProgress * 100).toInt()}% · ${downloadedBytes / 1024 / 1024} / ${totalBytes / 1024 / 1024} МБ" else "${downloadedBytes / 1024 / 1024} МБ скачано")
+        }
         Button(
             enabled = !checking && !downloading && (pendingUri != null || update?.available == true),
             onClick = {
@@ -162,10 +195,13 @@ fun UpdateControl(showDetails: Boolean = true) {
                     val request = DownloadManager.Request(Uri.parse(found.apkUrl))
                         .setTitle("AURI").setDescription("Скачивание обновления")
                         .setMimeType("application/vnd.android.package-archive")
-                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)
                         .setAllowedOverMetered(true).setAllowedOverRoaming(false)
                     downloadId = manager.enqueue(request)
                     downloading = true
+                    downloadProgress = 0f
+                    downloadedBytes = 0L
+                    totalBytes = -1L
                     message = "Скачиваю обновление…"
                 }
             }
