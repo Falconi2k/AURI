@@ -38,7 +38,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -873,51 +872,53 @@ private fun SingleThumbSlider(
     trackColor: Color,
     modifier: Modifier = Modifier.fillMaxWidth().height(40.dp)
 ) {
-    val currentValue by rememberUpdatedState(value)
-    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val latestValue by rememberUpdatedState(value)
+    val latestOnValueChange by rememberUpdatedState(onValueChange)
     val minValue = valueRange.start
     val maxValue = valueRange.endInclusive
-    fun updateFromX(x: Float, width: Float) {
-        val fraction = (x / width.coerceAtLeast(1f)).coerceIn(0f, 1f)
-        currentOnValueChange(minValue + (maxValue - minValue) * fraction)
+
+    fun updateValue(x: Float, width: Float) {
+        val thumbRadius = 7.dp.value
+        val usable = (width - thumbRadius * 2f).coerceAtLeast(1f)
+        val fraction = ((x - thumbRadius) / usable).coerceIn(0f, 1f)
+        latestOnValueChange(minValue + (maxValue - minValue) * fraction)
     }
+
     Canvas(
-        modifier
-            .focusable(false)
+        modifier = modifier
             .pointerInput(minValue, maxValue) {
-                detectTapGestures { point -> updateFromX(point.x, size.width.toFloat()) }
+                detectTapGestures { point -> updateValue(point.x, size.width.toFloat()) }
             }
             .pointerInput(minValue, maxValue) {
                 detectDragGestures(
-                    onDragStart = { point -> updateFromX(point.x, size.width.toFloat()) },
+                    onDragStart = { point -> updateValue(point.x, size.width.toFloat()) },
                     onDrag = { change, _ ->
                         change.consume()
-                        updateFromX(change.position.x, size.width.toFloat())
+                        updateValue(change.position.x, size.width.toFloat())
                     }
                 )
             }
-
     ) {
-        val radius = 8.dp.toPx()
+        val thumbRadius = 7.dp.toPx()
         val centerY = size.height / 2f
-        val usableWidth = (size.width - radius * 2f).coerceAtLeast(1f)
-        val fraction = ((currentValue - minValue) / (maxValue - minValue))
-            .coerceIn(0f, 1f)
-        val thumbX = radius + usableWidth * fraction
-        val trackHeight = 7.dp.toPx()
+        val usableWidth = (size.width - thumbRadius * 2f).coerceAtLeast(1f)
+        val fraction = ((latestValue - minValue) / (maxValue - minValue)).coerceIn(0f, 1f)
+        val thumbX = thumbRadius + usableWidth * fraction
+        val trackHeight = 4.dp.toPx()
+
         drawRoundRect(
             color = trackColor,
-            topLeft = Offset(radius, centerY - trackHeight / 2f),
+            topLeft = Offset(thumbRadius, centerY - trackHeight / 2f),
             size = androidx.compose.ui.geometry.Size(usableWidth, trackHeight),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackHeight / 2f)
         )
         drawRoundRect(
             color = activeColor,
-            topLeft = Offset(radius, centerY - trackHeight / 2f),
-            size = androidx.compose.ui.geometry.Size((thumbX - radius).coerceAtLeast(0f), trackHeight),
+            topLeft = Offset(thumbRadius, centerY - trackHeight / 2f),
+            size = androidx.compose.ui.geometry.Size((thumbX - thumbRadius).coerceAtLeast(0f), trackHeight),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackHeight / 2f)
         )
-        drawCircle(color = activeColor, radius = radius, center = Offset(thumbX, centerY))
+        drawCircle(color = activeColor, radius = thumbRadius, center = Offset(thumbX, centerY))
     }
 }
 
