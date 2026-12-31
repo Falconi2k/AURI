@@ -535,21 +535,32 @@ private fun AuriApp() {
                             listOf(Icons.Outlined.Fullscreen to (if (fullFrameMode) "Область\nэкрана" else "Во весь\nэкран"), Icons.Outlined.CropFree to "Сбросить\nобласть", Icons.Outlined.Tune to (if (areaLocked) "Изменить\nрамку" else "Закрепить\nрамку"), Icons.Outlined.AutoAwesome to "Авто\nопределение").forEachIndexed { index, item ->
                                 val autoSelected = (index == 3 && autoSubtitleMode) || (index == 0 && fullFrameMode) || (index == 2 && areaLocked)
                                 Column(
-                                    Modifier.width(61.dp).clip(RoundedCornerShape(15.dp))
-                                        .background(if (autoSelected) Color(0xFF3978F6).copy(alpha = 0.88f) else Color(0x992A344B))
+                                    Modifier.width(if (index == 3) 76.dp else 61.dp).height(54.dp)
+                                        .clip(RoundedCornerShape(15.dp))
+                                        .background(if (autoSelected) Color(0xFF3978F6).copy(alpha = 0.92f) else Color(0x992A344B))
                                         .then(if (autoSelected) Modifier.border(1.5.dp, Color(0xFFBBD1FF), RoundedCornerShape(15.dp)) else Modifier)
                                         .clickable {
                                             when (index) {
                                                 0 -> { fullFrameMode = !fullFrameMode; if (fullFrameMode) autoSubtitleMode = false }
                                                 1 -> { autoSubtitleMode = false; fullFrameMode = false; areaLocked = false; area = SubtitleArea(0.06f, 0.68f, 0.94f, 0.94f) }
                                                 2 -> { areaLocked = !areaLocked; autoSubtitleMode = false; fullFrameMode = false }
-                                                3 -> { autoSubtitleMode = true; fullFrameMode = false; areaLocked = true; area = autoSubtitleArea }
+                                                3 -> {
+                                                    if (autoSubtitleMode) {
+                                                        autoSubtitleMode = false
+                                                        areaLocked = false
+                                                    } else {
+                                                        autoSubtitleMode = true
+                                                        fullFrameMode = false
+                                                        areaLocked = true
+                                                        area = autoSubtitleArea
+                                                    }
+                                                }
                                             }
                                         }.padding(vertical = 8.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    Icon(item.first, contentDescription = item.second.replace("\n", " "), tint = if (autoSelected) Color.White else Color.White.copy(alpha = 0.88f), modifier = Modifier.size(21.dp))
-                                    Text(item.second, color = Color.White, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = if (autoSelected) FontWeight.Bold else FontWeight.Normal)
+                                    Icon(item.first, contentDescription = item.second.replace("\n", " "), tint = if (autoSelected) Color.White else Color.White.copy(alpha = 0.92f), modifier = Modifier.size(if (index == 3) 20.dp else 21.dp))
+                                    Text(item.second, color = Color.White, fontSize = if (index == 3) 9.5.sp else 10.sp, lineHeight = 11.sp, letterSpacing = (-0.15).sp, textAlign = TextAlign.Center, maxLines = 2, fontWeight = if (autoSelected) FontWeight.Bold else FontWeight.Normal)
                                 }
                             }
                         }
