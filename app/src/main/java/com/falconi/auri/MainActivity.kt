@@ -37,6 +37,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -382,7 +384,7 @@ private fun AuriApp() {
             }
         }
     }
-    LaunchedEffect(selectedTab, source, running, ocrEngine, hdmiPreviewView) {
+    LaunchedEffect(selectedTab, source, running, ocrEngine, hdmiPreviewView, autoSubtitleMode) {
         if (selectedTab != 0 || source != "HDMI" || !running || ocrEngine == null || hdmiPreviewView == null) return@LaunchedEffect
         val engine = ocrEngine ?: return@LaunchedEffect
         val preview = hdmiPreviewView ?: return@LaunchedEffect
@@ -875,6 +877,10 @@ private fun SingleThumbSlider(
     }
     Canvas(
         modifier
+            .focusable(false)
+            .pointerInput(minValue, maxValue) {
+                detectTapGestures { point -> updateFromX(point.x, size.width.toFloat()) }
+            }
             .pointerInput(minValue, maxValue) {
                 detectDragGestures(
                     onDragStart = { point -> updateFromX(point.x, size.width.toFloat()) },
