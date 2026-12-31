@@ -448,7 +448,9 @@ private fun AuriApp() {
                 }
                 Spacer(Modifier.height(8.dp))
                 if (selectedTab == 0) {
-                    Box(Modifier.fillMaxWidth().height(405.dp).clip(RoundedCornerShape(27.dp)).background(Color(0xFF202A40))) {
+                    UpdateControl(showDetails = false)
+                    Spacer(Modifier.height(6.dp))
+                    Box(Modifier.fillMaxWidth().height(365.dp).clip(RoundedCornerShape(27.dp)).background(Color(0xFF202A40))) {
                         when (source) {
                             "Тест OCR" -> {
                                 testFrame?.let { frame ->
