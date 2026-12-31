@@ -535,7 +535,7 @@ private fun AuriApp() {
                             listOf(Icons.Outlined.Fullscreen to (if (fullFrameMode) "Область\nэкрана" else "Во весь\nэкран"), Icons.Outlined.CropFree to "Сбросить\nобласть", Icons.Outlined.Tune to (if (areaLocked) "Изменить\nрамку" else "Закрепить\nрамку"), Icons.Outlined.AutoAwesome to "Авто\nопределение").forEachIndexed { index, item ->
                                 val autoSelected = (index == 3 && autoSubtitleMode) || (index == 0 && fullFrameMode) || (index == 2 && areaLocked)
                                 Column(
-                                    Modifier.width(if (index == 3) 76.dp else 61.dp).height(54.dp)
+                                    Modifier.width(when (index) { 2 -> 86.dp; 3 -> 76.dp; else -> 61.dp }).height(54.dp)
                                         .clip(RoundedCornerShape(15.dp))
                                         .background(if (autoSelected) Color(0xFF3978F6).copy(alpha = 0.92f) else Color(0x992A344B))
                                         .then(if (autoSelected) Modifier.border(1.5.dp, Color(0xFFBBD1FF), RoundedCornerShape(15.dp)) else Modifier)
@@ -573,7 +573,7 @@ private fun AuriApp() {
                             Text(if (autoSubtitleMode) "Автоопределение включено · нижняя зона экрана" else recognizedText.takeIf { it.isNotBlank() } ?: "Здесь появятся субтитры", color = Color.White, fontSize = 16.sp, lineHeight = 22.sp, maxLines = 3)
                         }
                     }
-                    if (source == "Камера" || source == "HDMI") {
+                    if ((source == "Камера" || source == "HDMI") && !areaLocked) {
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).border(1.dp, Color(0xFFE1E8F2), RoundedCornerShape(20.dp)).padding(12.dp)) {
                             Text("Настройка области субтитров", color=ink, fontWeight=FontWeight.SemiBold, fontSize=13.sp)
                             Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
