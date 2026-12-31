@@ -102,6 +102,32 @@ private fun engineLanguage(engine: TextToSpeech?): Int =
     try { engine?.setLanguage(Locale("ru", "RU")) ?: TextToSpeech.LANG_MISSING_DATA }
     catch (_: Exception) { TextToSpeech.LANG_MISSING_DATA }
 
+// Resolve a speaker label at the beginning of an OCR block and remove it from speech.
+private data class ParsedSubtitle(val speaker: String?, val text: String)
+
+private fun parseSpeakerSubtitle(raw: String, maleNames: List<String>, femaleNames: List<String>): ParsedSubtitle {
+    val lines = raw.replace('\r', '\n').split('\n').map { it.trim() }.filter { it.isNotBlank() }
+    if (lines.isEmpty()) return ParsedSubtitle(null, "")
+    val allNames = (maleNames.map { it to "male" } + femaleNames.map { it to "female" })
+        .filter { it.first.isNotBlank() }
+        .sortedByDescending { it.first.length }
+    for ((name, gender) in allNames) {
+        val escaped = Regex.escape(name.trim())
+        val inline = Regex("^$escaped\\s*[:：\\-–—]\\s*(.*)$", RegexOption.IGNORE_CASE)
+        val separate = Regex("^$escaped\\s*[:：]?$", RegexOption.IGNORE_CASE)
+        val first = lines.first()
+        val inlineMatch = inline.matchEntire(first)
+        if (inlineMatch != null) {
+            val speech = (listOf(inlineMatch.groupValues[1]) + lines.drop(1)).joinToString(" ").trim()
+            return ParsedSubtitle(gender, speech)
+        }
+        if (separate.matches(first) && lines.size > 1) {
+            return ParsedSubtitle(gender, lines.drop(1).joinToString(" ").trim())
+        }
+    }
+    return ParsedSubtitle(null, lines.joinToString(" "))
+}
+
 // Remove OCR noise before showing or speaking subtitles.
 private fun cleanOcrText(raw: String): String {
     val normalized = raw
@@ -132,6 +158,10 @@ private fun AuriApp() {
     var speechVolume by remember { mutableFloatStateOf(ttsPrefs.getFloat("speech_volume", 1.0f).coerceIn(0.1f, 1.0f)) }
     var availableVoices by remember { mutableStateOf<List<Voice>>(emptyList()) }
     var selectedVoiceName by remember { mutableStateOf(ttsPrefs.getString("voice_name", "") ?: "") }
+    var maleVoiceName by remember { mutableStateOf(ttsPrefs.getString("male_voice_name", "") ?: "") }
+    var femaleVoiceName by remember { mutableStateOf(ttsPrefs.getString("female_voice_name", "") ?: "") }
+    var maleSpeakerNames by remember { mutableStateOf(ttsPrefs.getString("male_speaker_names", "") ?: "") }
+    var femaleSpeakerNames by remember { mutableStateOf(ttsPrefs.getString("female_speaker_names", "") ?: "") }
     var availableEngines by remember { mutableStateOf<List<TextToSpeech.EngineInfo>>(emptyList()) }
     var selectedEngine by remember { mutableStateOf(ttsPrefs.getString("engine_name", "") ?: "") }
     var voiceMenuExpanded by remember { mutableStateOf(false) }
@@ -141,6 +171,10 @@ private fun AuriApp() {
     val latestSpeechVolume by rememberUpdatedState(speechVolume)
     val latestVoiceName by rememberUpdatedState(selectedVoiceName)
     val latestVoices by rememberUpdatedState(availableVoices)
+    val latestMaleVoiceName by rememberUpdatedState(maleVoiceName)
+    val latestFemaleVoiceName by rememberUpdatedState(femaleVoiceName)
+    val latestMaleSpeakerNames by rememberUpdatedState(maleSpeakerNames)
+    val latestFemaleSpeakerNames by rememberUpdatedState(femaleSpeakerNames)
     var ocrStatus by remember { mutableStateOf("Подготовка офлайн OCR…") }
     var ocrEngine by remember { mutableStateOf<TessBaseAPI?>(null) }
     var recognizedText by remember { mutableStateOf("Здесь появится распознанный текст") }
@@ -238,12 +272,12 @@ private fun AuriApp() {
         }
     }
 
-    fun speakText(text: String, utteranceId: String) {
+    fun speakText(text: String, utteranceId: String, voiceOverride: String? = null) {
         val engine = tts ?: return
         if (!ttsReady) return
         // Apply the selected voice and all sound controls to every real/test utterance.
         try {
-            latestVoices.firstOrNull { it.name == latestVoiceName }?.let { engine.setVoice(it) }
+            latestVoices.firstOrNull { it.name == (voiceOverride ?: latestVoiceName) }?.let { engine.setVoice(it) }
             engine.setSpeechRate(latestSpeechRate.coerceIn(0.5f, 2.0f))
             engine.setPitch(latestSpeechPitch.coerceIn(0.5f, 2.0f))
             val params = AndroidBundle().apply {
@@ -256,12 +290,22 @@ private fun AuriApp() {
     }
 
     fun onRecognized(text: String) {
-        val clean = cleanOcrText(text)
+        val parsed = parseSpeakerSubtitle(
+            text,
+            latestMaleSpeakerNames.split(Regex("[,;\\n]")).map { it.trim() }.filter { it.isNotBlank() },
+            latestFemaleSpeakerNames.split(Regex("[,;\\n]")).map { it.trim() }.filter { it.isNotBlank() }
+        )
+        val clean = cleanOcrText(parsed.text)
         if (clean.isNotBlank() && clean != recognizedText) {
             recognizedText = clean
             if (ttsReady && clean != lastSpoken) {
                 lastSpoken = clean
-                speakText(clean, "auri_subtitle")
+                val voiceForSpeaker = when (parsed.speaker) {
+                    "male" -> latestMaleVoiceName
+                    "female" -> latestFemaleVoiceName
+                    else -> latestVoiceName
+                }.takeIf { it.isNotBlank() }
+                speakText(clean, "auri_subtitle", voiceForSpeaker)
             }
         }
     }
@@ -562,6 +606,71 @@ private fun AuriApp() {
                                         },
                                         valueRange = 0.1f..1.0f
                                     )
+                                    Divider(color = Color(0xFFDCE2F2))
+                                    Spacer(Modifier.height(14.dp))
+                                    Text("ГОЛОСА ПЕРСОНАЖЕЙ", color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Добавь имена так, как они отображаются в начале субтитров. Можно несколько — через запятую.", color = muted, fontSize = 11.sp)
+                                    Spacer(Modifier.height(8.dp))
+                                    Text("МУЖСКИЕ ПЕРСОНАЖИ", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    OutlinedTextField(
+                                        value = maleSpeakerNames,
+                                        onValueChange = {
+                                            maleSpeakerNames = it
+                                            ttsPrefs.edit().putString("male_speaker_names", it).apply()
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        placeholder = { Text("Например: Джейсон, Майкл") },
+                                        minLines = 1,
+                                        maxLines = 3,
+                                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp)
+                                    )
+                                    Text("ЖЕНСКИЕ ПЕРСОНАЖИ", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    OutlinedTextField(
+                                        value = femaleSpeakerNames,
+                                        onValueChange = {
+                                            femaleSpeakerNames = it
+                                            ttsPrefs.edit().putString("female_speaker_names", it).apply()
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        placeholder = { Text("Например: Люси, Сара") },
+                                        minLines = 1,
+                                        maxLines = 3,
+                                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp)
+                                    )
+                                    Text("ГОЛОС ДЛЯ МУЖСКИХ ПЕРСОНАЖЕЙ", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    var maleVoiceMenu by remember { mutableStateOf(false) }
+                                    Box {
+                                        OutlinedButton(onClick = { maleVoiceMenu = true }, enabled = ttsReady, modifier = Modifier.fillMaxWidth()) {
+                                            Text(availableVoices.firstOrNull { it.name == maleVoiceName }?.name ?: "Выбрать мужской голос", maxLines = 1)
+                                        }
+                                        DropdownMenu(expanded = maleVoiceMenu, onDismissRequest = { maleVoiceMenu = false }) {
+                                            availableVoices.forEach { voice ->
+                                                DropdownMenuItem(text = { Text(voice.name) }, onClick = {
+                                                    maleVoiceName = voice.name
+                                                    ttsPrefs.edit().putString("male_voice_name", voice.name).apply()
+                                                    maleVoiceMenu = false
+                                                })
+                                            }
+                                        }
+                                    }
+                                    Text("ГОЛОС ДЛЯ ЖЕНСКИХ ПЕРСОНАЖЕЙ", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    var femaleVoiceMenu by remember { mutableStateOf(false) }
+                                    Box {
+                                        OutlinedButton(onClick = { femaleVoiceMenu = true }, enabled = ttsReady, modifier = Modifier.fillMaxWidth()) {
+                                            Text(availableVoices.firstOrNull { it.name == femaleVoiceName }?.name ?: "Выбрать женский голос", maxLines = 1)
+                                        }
+                                        DropdownMenu(expanded = femaleVoiceMenu, onDismissRequest = { femaleVoiceMenu = false }) {
+                                            availableVoices.forEach { voice ->
+                                                DropdownMenuItem(text = { Text(voice.name) }, onClick = {
+                                                    femaleVoiceName = voice.name
+                                                    ttsPrefs.edit().putString("female_voice_name", voice.name).apply()
+                                                    femaleVoiceMenu = false
+                                                })
+                                            }
+                                        }
+                                    }
+                                    Text("Если имя не найдено в списках, используется основной голос. Имя персонажа не озвучивается.", color = muted, fontSize = 11.sp)
+                                    Spacer(Modifier.height(10.dp))
                                     Text("ДВИЖОК СИНТЕЗА", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     Box {
                                         OutlinedButton(onClick = { engineMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
