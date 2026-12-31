@@ -152,7 +152,10 @@ private fun cleanOcrText(raw: String): String {
         .map { it.trim().replace(Regex("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}.,!?…]+$"), "") }
         .filter { line ->
             val words = line.split(Regex("\\s+")).filter { it.isNotBlank() }
-            words.isNotEmpty() && words.any { it.any(Char::isLetter) } &&
+            val letters = line.count { it.isLetter() }
+            // Ignore isolated OCR fragments such as random one- or two-letter marks.
+            words.isNotEmpty() && letters >= 3 &&
+                words.any { word -> word.any(Char::isLetter) } &&
                 words.none { it.length == 1 && !it[0].isLetter() }
         }
         .joinToString(" ")
@@ -353,7 +356,6 @@ private fun AuriApp() {
         )
         val clean = cleanOcrText(parsed.text)
         if (clean.isNotBlank()) {
-            recognizedText = clean
             if (clean == lastSpoken) {
                 pendingSpeechText = ""
                 pendingSpeechCount = 0
@@ -363,7 +365,8 @@ private fun AuriApp() {
                 pendingSpeechText = clean
                 pendingSpeechCount = 1
             }
-            // Speak only after the same subtitle is seen twice, avoiding partial-frame speech.
+            // Display and speak only after the same plausible subtitle is seen twice.
+            if (pendingSpeechCount >= 2) recognizedText = clean
             if (ttsReady && clean != lastSpoken && pendingSpeechCount >= 2) {
                 lastSpoken = clean
                 pendingSpeechText = ""
