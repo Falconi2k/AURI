@@ -196,8 +196,30 @@ private fun AuriApp() {
     var testSpeaker by remember { mutableStateOf("Мужчина") }
     var running by remember { mutableStateOf(false) }
     var autoSubtitleMode by remember { mutableStateOf(false) }
+    var areaLocked by remember { mutableStateOf(false) }
+    var fullFrameMode by remember { mutableStateOf(false) }
     val autoSubtitleArea = SubtitleArea(0.08f, 0.62f, 0.92f, 0.97f)
     var area by remember { mutableStateOf(SubtitleArea(0.06f, 0.68f, 0.94f, 0.94f)) }
+    fun moveArea(dx: Float, dy: Float) {
+        val a = area
+        val w = a.right - a.left
+        val h = a.bottom - a.top
+        val l = (a.left + dx).coerceIn(0f, 1f - w)
+        val t = (a.top + dy).coerceIn(0f, 1f - h)
+        area = SubtitleArea(l, t, l + w, t + h)
+        autoSubtitleMode = false
+    }
+    fun resizeArea(dw: Float, dh: Float) {
+        val a = area
+        val cx = (a.left + a.right) / 2f
+        val cy = (a.top + a.bottom) / 2f
+        val w = (a.right - a.left + dw).coerceIn(0.08f, 0.98f)
+        val h = (a.bottom - a.top + dh).coerceIn(0.05f, 0.98f)
+        val l = (cx - w / 2f).coerceIn(0f, 1f - w)
+        val t = (cy - h / 2f).coerceIn(0f, 1f - h)
+        area = SubtitleArea(l, t, l + w, t + h)
+        autoSubtitleMode = false
+    }
     var cameraGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
@@ -440,7 +462,7 @@ private fun AuriApp() {
                     .background(Brush.verticalGradient(listOf(Color(0xFFF5F7FB), Color(0xFFEAF1FA), Color(0xFFF7F9FC))))
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(18.dp))
                 Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.width(42.dp))
                     Spacer(Modifier.weight(1f))
@@ -471,7 +493,7 @@ private fun AuriApp() {
                             }
                             "Камера" -> {
                                 if (cameraGranted && running && ocrEngine != null) {
-                                    CameraPreview(Modifier.fillMaxSize(), ocrEngine!!, area, false, autoSubtitleMode, ::onRecognized)
+                                    CameraPreview(Modifier.fillMaxSize(), ocrEngine!!, area, fullFrameMode, autoSubtitleMode, ::onRecognized)
                                 } else if (!cameraGranted) {
                                     ModePlaceholder("Доступ к камере", "Разреши AURI использовать камеру")
                                 } else if (ocrEngine == null) {
