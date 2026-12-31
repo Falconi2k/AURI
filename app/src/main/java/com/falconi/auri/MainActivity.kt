@@ -645,23 +645,6 @@ private fun AuriApp() {
                                         Text("Медленнее", color = muted, fontSize = 10.sp)
                                         Text("Быстрее", color = muted, fontSize = 10.sp)
                                     }
-                                    Spacer(Modifier.height(8.dp))
-                                    Text("Тон голоса: ${String.format(Locale.US, "%.1f", speechPitch)}", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                    SingleThumbSlider(
-                                        value = speechPitch,
-                                        onValueChange = {
-                                            speechPitch = it
-                                            ttsPrefs.edit().putFloat("speech_pitch", it).apply()
-                                        },
-                                        valueRange = 0.5f..2.0f,
-                                        activeColor = blue,
-                                        trackColor = Color(0xFFDCE2F2),
-                                        modifier = Modifier.fillMaxWidth().height(44.dp)
-                                    )
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text("Ниже", color = muted, fontSize = 10.sp)
-                                        Text("Выше", color = muted, fontSize = 10.sp)
-                                    }
                                     Spacer(Modifier.height(12.dp))
                                     Text("Громкость речи: ${(speechVolume * 100).toInt()}%", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                     Slider(
