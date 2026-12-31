@@ -11,8 +11,11 @@ import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
@@ -86,6 +89,7 @@ fun UpdateControl(showDetails: Boolean = true) {
     var downloadId by remember { mutableLongStateOf(-1L) }
     var pendingUri by remember { mutableStateOf<Uri?>(null) }
     var message by remember { mutableStateOf("Проверяю обновления…") }
+    var showDownloadDialog by remember { mutableStateOf(false) }
 
     fun installPending() {
         val uri = pendingUri ?: return
@@ -174,6 +178,44 @@ fun UpdateControl(showDetails: Boolean = true) {
 
     LaunchedEffect(Unit) { checkUpdates() }
 
+    if (showDownloadDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!downloading) showDownloadDialog = false },
+            title = { Text("Обновление AURI") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(if (downloading) "Скачиваю новую версию…" else message)
+                    LinearProgressIndicator(
+                        progress = { downloadProgress },
+                        modifier = Modifier.fillMaxWidth().height(6.dp)
+                    )
+                    Text(
+                        if (totalBytes > 0L) {
+                            "${(downloadProgress * 100).toInt()}% · ${downloadedBytes / 1024 / 1024} из ${totalBytes / 1024 / 1024} МБ"
+                        } else {
+                            "${downloadedBytes / 1024 / 1024} МБ скачано"
+                        }
+                    )
+                }
+            },
+            confirmButton = {
+                if (!downloading) {
+                    TextButton(onClick = { showDownloadDialog = false }) { Text("Закрыть") }
+                }
+            },
+            dismissButton = {
+                if (downloading) {
+                    TextButton(onClick = {
+                        if (downloadId >= 0L) manager.remove(downloadId)
+                        downloading = false
+                        showDownloadDialog = false
+                        message = "Скачивание отменено"
+                    }) { Text("Отмена") }
+                }
+            }
+        )
+    }
+
     // Show update prompt globally as soon as a newer release is found.
     if (showDetails || update?.available == true) {
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp),
@@ -201,12 +243,14 @@ fun UpdateControl(showDetails: Boolean = true) {
                         val id = manager.enqueue(request)
                         downloadId = id
                         downloading = true
+                        showDownloadDialog = true
                         downloadProgress = 0f
                         downloadedBytes = 0L
                         totalBytes = -1L
                         message = "Скачиваю обновление…"
                     } catch (error: Exception) {
                         downloading = false
+                        showDownloadDialog = false
                         message = "Не удалось начать скачивание: ${error.message?.take(120) ?: error.javaClass.simpleName}"
                     }
                 }
