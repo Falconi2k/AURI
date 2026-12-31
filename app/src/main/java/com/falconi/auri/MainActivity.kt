@@ -581,7 +581,7 @@ private fun AuriApp() {
                             Text(if (autoSubtitleMode) "Автоопределение включено · нижняя зона экрана" else recognizedText.takeIf { it.isNotBlank() } ?: "Здесь появятся субтитры", color = Color.White, fontSize = 16.sp, lineHeight = 22.sp, maxLines = 3)
                         }
                     }
-                    if ((source == "Камера" || source == "HDMI") && areaLocked) {
+                    if ((source == "Камера" || source == "HDMI") && !areaLocked) {
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).border(1.dp, Color(0xFFE1E8F2), RoundedCornerShape(20.dp)).padding(12.dp)) {
                             Text("Настройка области субтитров", color=ink, fontWeight=FontWeight.SemiBold, fontSize=13.sp)
                             Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
