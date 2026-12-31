@@ -124,6 +124,9 @@ private fun AuriApp() {
     val context = LocalContext.current
     var ttsReady by remember { mutableStateOf(false) }
     var ttsStatus by remember { mutableStateOf("Запуск системной озвучки…") }
+    val ttsPrefs = remember { context.getSharedPreferences("auri_tts", android.content.Context.MODE_PRIVATE) }
+    var speechRate by remember { mutableFloatStateOf(ttsPrefs.getFloat("speech_rate", 1.0f).coerceIn(0.5f, 2.0f)) }
+    var speechPitch by remember { mutableFloatStateOf(ttsPrefs.getFloat("speech_pitch", 1.0f).coerceIn(0.5f, 2.0f)) }
     var ocrStatus by remember { mutableStateOf("Подготовка офлайн OCR…") }
     var ocrEngine by remember { mutableStateOf<TessBaseAPI?>(null) }
     var recognizedText by remember { mutableStateOf("Здесь появится распознанный текст") }
@@ -200,13 +203,22 @@ private fun AuriApp() {
         }
     }
 
+    fun speakText(text: String, utteranceId: String) {
+        val engine = tts ?: return
+        if (!ttsReady) return
+        // Apply current controls immediately before every utterance.
+        engine.setSpeechRate(speechRate.coerceIn(0.5f, 2.0f))
+        engine.setPitch(speechPitch.coerceIn(0.5f, 2.0f))
+        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+    }
+
     fun onRecognized(text: String) {
         val clean = cleanOcrText(text)
         if (clean.isNotBlank() && clean != recognizedText) {
             recognizedText = clean
             if (ttsReady && clean != lastSpoken) {
                 lastSpoken = clean
-                tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "auri_subtitle")
+                speakText(clean, "auri_subtitle")
             }
         }
     }
@@ -467,8 +479,38 @@ private fun AuriApp() {
                                     Spacer(Modifier.height(6.dp))
                                     Text(ttsStatus, color = muted, fontSize = 11.sp)
                                     Spacer(Modifier.height(10.dp))
-                                    Button(onClick = { tts?.speak("Проверка озвучки AURI", TextToSpeech.QUEUE_FLUSH, null, "auri_test") },
+                                    Button(onClick = { speakText("Проверка озвучки AURI", "auri_test") },
                                         enabled = ttsReady, modifier = Modifier.fillMaxWidth()) { Text("Проверить русский голос") }
+                                    Spacer(Modifier.height(14.dp))
+                                    Text("Скорость речи: ${String.format(Locale.US, "%.1f", speechRate)}×", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    Slider(
+                                        value = speechRate,
+                                        onValueChange = {
+                                            speechRate = it
+                                            ttsPrefs.edit().putFloat("speech_rate", it).apply()
+                                        },
+                                        valueRange = 0.5f..2.0f
+                                    )
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("Медленнее", color = muted, fontSize = 10.sp)
+                                        Text("Быстрее", color = muted, fontSize = 10.sp)
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    Text("Тон голоса: ${String.format(Locale.US, "%.1f", speechPitch)}", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    Slider(
+                                        value = speechPitch,
+                                        onValueChange = {
+                                            speechPitch = it
+                                            ttsPrefs.edit().putFloat("speech_pitch", it).apply()
+                                        },
+                                        valueRange = 0.5f..2.0f
+                                    )
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("Ниже", color = muted, fontSize = 10.sp)
+                                        Text("Выше", color = muted, fontSize = 10.sp)
+                                    }
+                                    Text("Настройки сохраняются автоматически и применяются к каждой новой фразе.", color = muted, fontSize = 11.sp)
+                                    Spacer(Modifier.height(6.dp))
                                     Text("Другие голоса и движки озвучивания — в будущих версиях", color = muted, fontSize = 11.sp)
                                 }
                             }
