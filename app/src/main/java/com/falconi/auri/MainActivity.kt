@@ -41,7 +41,6 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Fullscreen
-import androidx.compose.material.icons.outlined.Hdmi
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -388,7 +387,7 @@ private fun AuriApp() {
                                 .border(if (active) 1.5.dp else 0.5.dp, if (active) Color(0xFF8EB3FF) else Color.White, RoundedCornerShape(17.dp))
                                 .clickable { source = item; running = false }.padding(vertical = 10.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(when (item) { "HDMI" -> Icons.Outlined.Hdmi; "Камера" -> Icons.Outlined.CameraAlt; else -> Icons.Outlined.Science }, contentDescription = item, modifier = Modifier.size(24.dp), tint = if (active) blue else ink)
+                                Icon(when (item) { "HDMI" -> Icons.Outlined.Usb; "Камера" -> Icons.Outlined.CameraAlt; else -> Icons.Outlined.Science }, contentDescription = item, modifier = Modifier.size(24.dp), tint = if (active) blue else ink)
                                 Text(if (item == "Тест OCR") "Тестовый" else item, fontSize = 12.sp, color = if (active) blue else ink)
                             }
                         }
