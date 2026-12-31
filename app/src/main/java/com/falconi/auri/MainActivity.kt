@@ -12,6 +12,8 @@ import android.os.Bundle
 import android.util.Size
 import android.view.TextureView
 import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
+import android.os.Bundle as AndroidBundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -127,6 +129,18 @@ private fun AuriApp() {
     val ttsPrefs = remember { context.getSharedPreferences("auri_tts", android.content.Context.MODE_PRIVATE) }
     var speechRate by remember { mutableFloatStateOf(ttsPrefs.getFloat("speech_rate", 1.0f).coerceIn(0.5f, 2.0f)) }
     var speechPitch by remember { mutableFloatStateOf(ttsPrefs.getFloat("speech_pitch", 1.0f).coerceIn(0.5f, 2.0f)) }
+    var speechVolume by remember { mutableFloatStateOf(ttsPrefs.getFloat("speech_volume", 1.0f).coerceIn(0.1f, 1.0f)) }
+    var availableVoices by remember { mutableStateOf<List<Voice>>(emptyList()) }
+    var selectedVoiceName by remember { mutableStateOf(ttsPrefs.getString("voice_name", "") ?: "") }
+    var availableEngines by remember { mutableStateOf<List<TextToSpeech.EngineInfo>>(emptyList()) }
+    var selectedEngine by remember { mutableStateOf(ttsPrefs.getString("engine_name", "") ?: "") }
+    var voiceMenuExpanded by remember { mutableStateOf(false) }
+    var engineMenuExpanded by remember { mutableStateOf(false) }
+    val latestSpeechRate by rememberUpdatedState(speechRate)
+    val latestSpeechPitch by rememberUpdatedState(speechPitch)
+    val latestSpeechVolume by rememberUpdatedState(speechVolume)
+    val latestVoiceName by rememberUpdatedState(selectedVoiceName)
+    val latestVoices by rememberUpdatedState(availableVoices)
     var ocrStatus by remember { mutableStateOf("Подготовка офлайн OCR…") }
     var ocrEngine by remember { mutableStateOf<TessBaseAPI?>(null) }
     var recognizedText by remember { mutableStateOf("Здесь появится распознанный текст") }
@@ -150,22 +164,43 @@ private fun AuriApp() {
         if (!granted) running = false
     }
 
-    DisposableEffect(context) {
-        val engine = TextToSpeech(context) { result ->
+    DisposableEffect(context, selectedEngine) {
+        ttsReady = false
+        ttsStatus = "Запуск синтезатора речи…"
+        lateinit var engine: TextToSpeech
+        val requestedEngine = selectedEngine.takeIf { it.isNotBlank() }
+        engine = TextToSpeech(context, { result ->
             if (result == TextToSpeech.SUCCESS) {
-                val language = engineLanguage(tts)
-                ttsReady = language >= TextToSpeech.LANG_AVAILABLE
-                ttsStatus = if (ttsReady) "Русский системный голос готов" else "Русский голос не установлен на устройстве"
+                val language = engineLanguage(engine)
+                val russianVoices = try {
+                    engine.voices?.filter { it.locale.language.equals("ru", ignoreCase = true) }
+                        ?.sortedBy { it.name.lowercase(Locale.ROOT) } ?: emptyList()
+                } catch (_: Exception) { emptyList() }
+                availableEngines = try { engine.engines ?: emptyList() } catch (_: Exception) { emptyList() }
+                availableVoices = russianVoices
+                val savedVoiceExists = russianVoices.any { it.name == selectedVoiceName }
+                val chosen = if (savedVoiceExists) selectedVoiceName
+                    else russianVoices.firstOrNull { it.isNetworkConnectionRequired.not() }?.name
+                        ?: russianVoices.firstOrNull()?.name.orEmpty()
+                selectedVoiceName = chosen
+                if (chosen.isNotBlank()) ttsPrefs.edit().putString("voice_name", chosen).apply()
+                ttsReady = language >= TextToSpeech.LANG_AVAILABLE && russianVoices.isNotEmpty()
+                ttsStatus = when {
+                    ttsReady -> "Готово · доступно русских голосов: ${russianVoices.size}"
+                    language < TextToSpeech.LANG_AVAILABLE -> "Русский язык не поддерживается этим движком"
+                    else -> "В движке не найден русский голос"
+                }
             } else {
                 ttsReady = false
-                ttsStatus = "Системная озвучка недоступна"
+                ttsStatus = "Не удалось запустить выбранный TTS-движок"
             }
-        }
+        }, requestedEngine)
         tts = engine
         onDispose {
             engine.stop()
             engine.shutdown()
-            tts = null
+            if (tts === engine) tts = null
+            ttsReady = false
         }
     }
 
@@ -206,10 +241,18 @@ private fun AuriApp() {
     fun speakText(text: String, utteranceId: String) {
         val engine = tts ?: return
         if (!ttsReady) return
-        // Apply current controls immediately before every utterance.
-        engine.setSpeechRate(speechRate.coerceIn(0.5f, 2.0f))
-        engine.setPitch(speechPitch.coerceIn(0.5f, 2.0f))
-        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        // Apply the selected voice and all sound controls to every real/test utterance.
+        try {
+            latestVoices.firstOrNull { it.name == latestVoiceName }?.let { engine.setVoice(it) }
+            engine.setSpeechRate(latestSpeechRate.coerceIn(0.5f, 2.0f))
+            engine.setPitch(latestSpeechPitch.coerceIn(0.5f, 2.0f))
+            val params = AndroidBundle().apply {
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, latestSpeechVolume.coerceIn(0.1f, 1.0f))
+            }
+            engine.speak(text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
+        } catch (_: Exception) {
+            ttsStatus = "Ошибка применения настроек озвучивания"
+        }
     }
 
     fun onRecognized(text: String) {
@@ -509,9 +552,84 @@ private fun AuriApp() {
                                         Text("Ниже", color = muted, fontSize = 10.sp)
                                         Text("Выше", color = muted, fontSize = 10.sp)
                                     }
-                                    Text("Настройки сохраняются автоматически и применяются к каждой новой фразе.", color = muted, fontSize = 11.sp)
-                                    Spacer(Modifier.height(6.dp))
-                                    Text("Другие голоса и движки озвучивания — в будущих версиях", color = muted, fontSize = 11.sp)
+                                    Spacer(Modifier.height(12.dp))
+                                    Text("Громкость речи: ${(speechVolume * 100).toInt()}%", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    Slider(
+                                        value = speechVolume,
+                                        onValueChange = {
+                                            speechVolume = it
+                                            ttsPrefs.edit().putFloat("speech_volume", it).apply()
+                                        },
+                                        valueRange = 0.1f..1.0f
+                                    )
+                                    Text("ДВИЖОК СИНТЕЗА", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Box {
+                                        OutlinedButton(onClick = { engineMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                            Text(availableEngines.firstOrNull { it.name == selectedEngine }?.label
+                                                ?: if (selectedEngine.isBlank()) "Системный движок по умолчанию" else selectedEngine,
+                                                maxLines = 1)
+                                        }
+                                        DropdownMenu(expanded = engineMenuExpanded, onDismissRequest = { engineMenuExpanded = false }) {
+                                            DropdownMenuItem(
+                                                text = { Text("Системный движок по умолчанию") },
+                                                onClick = {
+                                                    selectedEngine = ""
+                                                    ttsPrefs.edit().remove("engine_name").apply()
+                                                    engineMenuExpanded = false
+                                                }
+                                            )
+                                            availableEngines.forEach { info ->
+                                                DropdownMenuItem(
+                                                    text = { Text(info.label) },
+                                                    onClick = {
+                                                        selectedEngine = info.name
+                                                        ttsPrefs.edit().putString("engine_name", info.name).apply()
+                                                        engineMenuExpanded = false
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("РУССКИЙ ГОЛОС", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Box {
+                                        OutlinedButton(
+                                            onClick = { voiceMenuExpanded = true },
+                                            enabled = ttsReady && availableVoices.isNotEmpty(),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(availableVoices.firstOrNull { it.name == selectedVoiceName }?.let {
+                                                "${it.name} · ${if (it.isNetworkConnectionRequired) "онлайн" else "офлайн"}"
+                                            } ?: "Русские голоса не найдены", maxLines = 1)
+                                        }
+                                        DropdownMenu(expanded = voiceMenuExpanded, onDismissRequest = { voiceMenuExpanded = false }) {
+                                            availableVoices.forEach { voice ->
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Column {
+                                                            Text(voice.name)
+                                                            Text(if (voice.isNetworkConnectionRequired) "Требуется интернет" else "Работает офлайн",
+                                                                color = muted, fontSize = 10.sp)
+                                                        }
+                                                    },
+                                                    onClick = {
+                                                        selectedVoiceName = voice.name
+                                                        ttsPrefs.edit().putString("voice_name", voice.name).apply()
+                                                        try { tts?.setVoice(voice) } catch (_: Exception) { }
+                                                        voiceMenuExpanded = false
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Button(
+                                        onClick = { speakText("Проверка выбранного русского голоса. Скорость, тон и громкость применены.", "auri_voice_preview") },
+                                        enabled = ttsReady,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("Прослушать выбранный голос") }
+                                    Spacer(Modifier.height(8.dp))
+                                    Text("Настройки автоматически сохраняются и применяются к каждой новой игровой фразе, а также к проверке голоса.", color = muted, fontSize = 11.sp)
                                 }
                             }
                             2 -> {
