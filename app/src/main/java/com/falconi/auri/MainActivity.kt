@@ -562,6 +562,29 @@ private fun AuriApp() {
                             Text(if (autoSubtitleMode) "Автоопределение включено · нижняя зона экрана" else recognizedText.takeIf { it.isNotBlank() } ?: "Здесь появятся субтитры", color = Color.White, fontSize = 16.sp, lineHeight = 22.sp, maxLines = 3)
                         }
                     }
+                    if (source == "Камера" || source == "HDMI") {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).border(1.dp, Color(0xFFE1E8F2), RoundedCornerShape(20.dp)).padding(12.dp)) {
+                            Text("Настройка области субтитров", color=ink, fontWeight=FontWeight.SemiBold, fontSize=13.sp)
+                            Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Column(Modifier.weight(1f), horizontalAlignment=Alignment.CenterHorizontally) {
+                                    AreaControlButton("↑") { moveArea(0f,-0.02f) }
+                                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                                        AreaControlButton("←") { moveArea(-0.02f,0f) }
+                                        AreaControlButton("•") { area=SubtitleArea(0.06f,0.68f,0.94f,0.94f); areaLocked=false; autoSubtitleMode=false; fullFrameMode=false }
+                                        AreaControlButton("→") { moveArea(0.02f,0f) }
+                                    }
+                                    AreaControlButton("↓") { moveArea(0f,0.02f) }
+                                }
+                                Column(Modifier.weight(1.2f), verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                    Text("Ширина", color=muted, fontSize=10.sp)
+                                    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) { AreaControlButton("−") { resizeArea(-0.04f,0f) }; AreaControlButton("+") { resizeArea(0.04f,0f) } }
+                                    Text("Высота", color=muted, fontSize=10.sp)
+                                    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) { AreaControlButton("−") { resizeArea(0f,-0.03f) }; AreaControlButton("+") { resizeArea(0f,0.03f) } }
+                                }
+                            }
+                            Text(if (areaLocked) "Рамка закреплена" else "Перетаскивай рамку и её углы на экране", color=muted, fontSize=10.sp)
+                        }
+                    }
                     Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(glass)
                         .border(1.dp, Color.White, RoundedCornerShape(22.dp)).padding(8.dp),
@@ -995,54 +1018,52 @@ private fun SingleThumbSlider(
 }
 
 @Composable
-private fun AreaSelector(area: SubtitleArea, onAreaChange: (SubtitleArea) -> Unit, modifier: Modifier = Modifier) {
-    var start by remember { mutableStateOf(Offset.Zero) }
-    var moving by remember { mutableStateOf(false) }
+private fun AreaSelector(area: SubtitleArea, onAreaChange: (SubtitleArea) -> Unit, locked: Boolean, modifier: Modifier = Modifier) {
+    var mode by remember { mutableStateOf("move") }
     val liveArea by rememberUpdatedState(area)
-    Canvas(
-        modifier.pointerInput(Unit) {
-            detectDragGestures(
-                onDragStart = { point ->
-                    start = point
-                    val a = liveArea
-                    val l = a.left * size.width
-                    val t = a.top * size.height
-                    val r = a.right * size.width
-                    val b = a.bottom * size.height
-                    moving = point.x in l..r && point.y in t..b
-                    if (!moving) {
-                        val x = (point.x / size.width).coerceIn(0f, 0.95f)
-                        val y = (point.y / size.height).coerceIn(0f, 0.96f)
-                        onAreaChange(SubtitleArea(x, y, x + 0.05f, y + 0.04f).normalized())
-                    }
-                },
-                onDrag = { change, delta ->
-                    change.consume()
-                    val w = size.width.toFloat().coerceAtLeast(1f)
-                    val h = size.height.toFloat().coerceAtLeast(1f)
-                    if (moving) {
-                        val a = liveArea
-                        val width = a.right - a.left
-                        val height = a.bottom - a.top
-                        val left = (a.left + delta.x / w).coerceIn(0f, 1f - width)
-                        val top = (a.top + delta.y / h).coerceIn(0f, 1f - height)
-                        onAreaChange(SubtitleArea(left, top, left + width, top + height))
-                    } else {
-                        val x1 = (start.x / w).coerceIn(0f, 1f)
-                        val y1 = (start.y / h).coerceIn(0f, 1f)
-                        val x2 = (change.position.x / w).coerceIn(0f, 1f)
-                        val y2 = (change.position.y / h).coerceIn(0f, 1f)
-                        onAreaChange(SubtitleArea(minOf(x1, x2), minOf(y1, y2), maxOf(x1, x2), maxOf(y1, y2)).normalized())
-                    }
+    Canvas(modifier.pointerInput(locked) {
+        if (!locked) detectDragGestures(
+            onDragStart = { point ->
+                val a = liveArea
+                val l=a.left*size.width; val t=a.top*size.height; val r=a.right*size.width; val b=a.bottom*size.height
+                val hit=30.dp.toPx()
+                mode = when {
+                    kotlin.math.abs(point.x-l)<hit && kotlin.math.abs(point.y-t)<hit -> "tl"
+                    kotlin.math.abs(point.x-r)<hit && kotlin.math.abs(point.y-t)<hit -> "tr"
+                    kotlin.math.abs(point.x-l)<hit && kotlin.math.abs(point.y-b)<hit -> "bl"
+                    kotlin.math.abs(point.x-r)<hit && kotlin.math.abs(point.y-b)<hit -> "br"
+                    point.x in l..r && point.y in t..b -> "move"
+                    else -> "move"
                 }
-            )
+            },
+            onDrag = { change, delta ->
+                change.consume()
+                val a=liveArea; val dx=delta.x/size.width.coerceAtLeast(1); val dy=delta.y/size.height.coerceAtLeast(1)
+                val next = when(mode) {
+                    "tl" -> SubtitleArea((a.left+dx).coerceIn(0f,a.right-0.08f),(a.top+dy).coerceIn(0f,a.bottom-0.05f),a.right,a.bottom)
+                    "tr" -> SubtitleArea(a.left,(a.top+dy).coerceIn(0f,a.bottom-0.05f),(a.right+dx).coerceIn(a.left+0.08f,1f),a.bottom)
+                    "bl" -> SubtitleArea((a.left+dx).coerceIn(0f,a.right-0.08f),a.top,a.right,(a.bottom+dy).coerceIn(a.top+0.05f,1f))
+                    "br" -> SubtitleArea(a.left,a.top,(a.right+dx).coerceIn(a.left+0.08f,1f),(a.bottom+dy).coerceIn(a.top+0.05f,1f))
+                    else -> { val w=a.right-a.left; val h=a.bottom-a.top; val x=(a.left+dx).coerceIn(0f,1f-w); val y=(a.top+dy).coerceIn(0f,1f-h); SubtitleArea(x,y,x+w,y+h) }
+                }
+                onAreaChange(next.normalized())
+            }
+        )
+    }) {
+        val l=area.left*size.width; val t=area.top*size.height; val r=area.right*size.width; val b=area.bottom*size.height
+        val blue=Color(0xFF58A6FF)
+        drawRect(blue, topLeft=Offset(l,t), size=androidx.compose.ui.geometry.Size(r-l,b-t), style=Stroke(width=3.dp.toPx()))
+        if (!locked) listOf(Offset(l,t),Offset(r,t),Offset(l,b),Offset(r,b)).forEach { p ->
+            drawCircle(Color.White, 9.dp.toPx(), p)
+            drawCircle(blue, 5.dp.toPx(), p)
         }
-    ) {
-        val l = area.left * size.width
-        val t = area.top * size.height
-        val r = area.right * size.width
-        val b = area.bottom * size.height
-        drawRect(Color(0xFF58A6FF), topLeft = Offset(l, t), size = androidx.compose.ui.geometry.Size(r - l, b - t), style = Stroke(width = 3.dp.toPx()))
+    }
+}
+
+@Composable
+private fun AreaControlButton(label: String, onClick: () -> Unit) {
+    Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFF0F4FA)).border(1.dp, Color(0xFFDCE5F0), RoundedCornerShape(10.dp)).clickable(onClick=onClick), contentAlignment=Alignment.Center) {
+        Text(label, color=Color(0xFF263A58), fontSize=19.sp, fontWeight=FontWeight.SemiBold)
     }
 }
 
