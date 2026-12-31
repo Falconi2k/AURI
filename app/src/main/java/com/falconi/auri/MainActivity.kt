@@ -564,7 +564,7 @@ private fun AuriApp() {
                                         }.padding(vertical = 8.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    Icon(if (index == 2) { if (areaLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen } else item.first, contentDescription = item.second.replace("\n", " "), tint = if (autoSelected) Color.White else Color.White.copy(alpha = 0.92f), modifier = Modifier.size(if (index == 3) 20.dp else 21.dp))
+                                    Icon(item.first, contentDescription = item.second.replace("\n", " "), tint = if (autoSelected) Color.White else Color.White.copy(alpha = 0.92f), modifier = Modifier.size(if (index == 3) 20.dp else 21.dp))
                                     Text(item.second, color = Color.White, fontSize = if (index == 3) 9.5.sp else 10.sp, lineHeight = 11.sp, letterSpacing = (-0.15).sp, textAlign = TextAlign.Center, maxLines = 2, fontWeight = if (autoSelected) FontWeight.Bold else FontWeight.Normal)
                                 }
                             }
