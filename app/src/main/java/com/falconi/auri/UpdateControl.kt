@@ -197,12 +197,18 @@ fun UpdateControl(showDetails: Boolean = true) {
                         .setMimeType("application/vnd.android.package-archive")
                         .setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)
                         .setAllowedOverMetered(true).setAllowedOverRoaming(false)
-                    downloadId = manager.enqueue(request)
-                    downloading = true
-                    downloadProgress = 0f
-                    downloadedBytes = 0L
-                    totalBytes = -1L
-                    message = "Скачиваю обновление…"
+                    try {
+                        val id = manager.enqueue(request)
+                        downloadId = id
+                        downloading = true
+                        downloadProgress = 0f
+                        downloadedBytes = 0L
+                        totalBytes = -1L
+                        message = "Скачиваю обновление…"
+                    } catch (error: Exception) {
+                        downloading = false
+                        message = "Не удалось начать скачивание: ${error.message?.take(120) ?: error.javaClass.simpleName}"
+                    }
                 }
             }
         ) {
