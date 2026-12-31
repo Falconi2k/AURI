@@ -440,6 +440,7 @@ private fun AuriApp() {
                     .background(Brush.verticalGradient(listOf(Color(0xFFDCE4FF), Color(0xFFF1F1FF), Color(0xFFE6EAFE))))
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
+                Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.width(42.dp))
                     Spacer(Modifier.weight(1f))
