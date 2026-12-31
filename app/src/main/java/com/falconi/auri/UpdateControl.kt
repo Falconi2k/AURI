@@ -38,7 +38,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-private const val AURI_RELEASES_API = "https://api.github.com/repos/Falconi2k/AURI/releases/latest"
+private const val AURI_LATEST_RELEASE = "https://github.com/Falconi2k/AURI/releases/latest"
 
 private data class AuriUpdate(val installedVersion: Long, val latestVersion: Long, val apkUrl: String) {
     val available: Boolean get() = latestVersion > installedVersion
@@ -49,29 +49,26 @@ private fun findAuriUpdate(context: Context): AuriUpdate {
     val info = context.packageManager.getPackageInfo(context.packageName, 0)
     val raw = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
     val installed = if (raw >= 1000L) raw - 1000L else raw
-    val connection = URL("$AURI_RELEASES_API?check=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
+
+    // Resolve the latest release through GitHub's normal redirect instead of
+    // the unauthenticated REST API, which can return HTTP 403 when rate-limited.
+    val connection = URL(AURI_LATEST_RELEASE).openConnection() as HttpURLConnection
     try {
         connection.connectTimeout = 12000
         connection.readTimeout = 12000
+        connection.instanceFollowRedirects = true
         connection.useCaches = false
-        connection.setRequestProperty("Cache-Control", "no-cache, no-store")
-        connection.setRequestProperty("Accept", "application/vnd.github+json")
+        connection.setRequestProperty("Cache-Control", "no-cache")
         connection.setRequestProperty("User-Agent", "AURI-Android")
-        if (connection.responseCode != 200) throw IOException("GitHub API HTTP ${connection.responseCode}")
-        val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-        val latest = json.optString("tag_name").removePrefix("v").toLongOrNull()
+        val response = connection.responseCode
+        if (response != 200) throw IOException("GitHub HTTP $response")
+        val finalUrl = connection.url.toString()
+        val tag = Regex("/releases/tag/([^/?#]+)").find(finalUrl)?.groupValues?.get(1)
+            ?: throw IOException("Не удалось определить последнюю версию GitHub")
+        val latest = tag.removePrefix("v").toLongOrNull()
             ?: throw IOException("Не удалось определить версию релиза")
-        val assets = json.optJSONArray("assets") ?: throw IOException("В релизе нет APK")
-        var apk: String? = null
-        for (i in 0 until assets.length()) {
-            val asset = assets.optJSONObject(i) ?: continue
-            if (asset.optString("name") == "AURI.apk") {
-                apk = asset.optString("browser_download_url")
-                break
-            }
-        }
-        return AuriUpdate(installed, latest, apk?.takeIf { it.startsWith("https://") }
-            ?: throw IOException("В последнем релизе нет AURI.apk"))
+        val apkUrl = "https://github.com/Falconi2k/AURI/releases/download/$tag/AURI.apk"
+        return AuriUpdate(installed, latest, apkUrl)
     } finally {
         connection.disconnect()
     }
