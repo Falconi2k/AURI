@@ -1264,11 +1264,70 @@ private fun AuriSettingsSlider(
     value: Float,
     onValueChange: (Float) -> Unit
 ) {
-    Slider(
-        value = value,
-        onValueChange = onValueChange,
-        valueRange = 0.5f..2.0f
-    )
+    val minValue = 0.5f
+    val maxValue = 2.0f
+    val fraction = ((value - minValue) / (maxValue - minValue)).coerceIn(0f, 1f)
+    val blue = Color(0xFF397DEB)
+    val paleTrack = Color(0xFFDCE6F5)
+
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(42.dp)
+            .pointerInput(Unit) {
+                detectTapGestures { point ->
+                    onValueChange(minValue + (point.x / size.width).coerceIn(0f, 1f) * (maxValue - minValue))
+                }
+            }
+            .pointerInput(Unit) {
+                detectDragGestures { change, _ ->
+                    change.consume()
+                    onValueChange(minValue + (change.position.x / size.width).coerceIn(0f, 1f) * (maxValue - minValue))
+                }
+            }
+    ) {
+        val centerY = size.height / 2f
+        val trackHeight = 7.dp.toPx()
+        val radius = 11.dp.toPx()
+        val thumbX = radius + fraction * (size.width - radius * 2f)
+        drawRoundRect(
+            color = paleTrack,
+            topLeft = Offset(radius, centerY - trackHeight / 2f),
+            size = androidx.compose.ui.geometry.Size(size.width - radius * 2f, trackHeight),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackHeight / 2f)
+        )
+        drawRoundRect(
+            brush = Brush.horizontalGradient(listOf(Color(0xFF65B8F4), blue, Color(0xFF756BE8))),
+            topLeft = Offset(radius, centerY - trackHeight / 2f),
+            size = androidx.compose.ui.geometry.Size((size.width - radius * 2f) * fraction, trackHeight),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackHeight / 2f)
+        )
+        for (tick in 0..6) {
+            val x = radius + (size.width - radius * 2f) * tick / 6f
+            drawCircle(
+                color = if (tick / 6f <= fraction) Color.White.copy(alpha = 0.85f) else Color(0xFFB8C8DD),
+                radius = 1.25.dp.toPx(),
+                center = Offset(x, centerY)
+            )
+        }
+        drawCircle(
+            color = Color(0x22345A91),
+            radius = radius + 3.dp.toPx(),
+            center = Offset(thumbX, centerY + 1.dp.toPx())
+        )
+        drawCircle(color = Color.White, radius = radius, center = Offset(thumbX, centerY))
+        drawCircle(
+            color = blue,
+            radius = radius - 2.dp.toPx(),
+            center = Offset(thumbX, centerY),
+            style = Stroke(width = 2.dp.toPx())
+        )
+        drawCircle(
+            color = Color(0xFF756BE8),
+            radius = 3.dp.toPx(),
+            center = Offset(thumbX, centerY)
+        )
+    }
 }
 
 @Composable
