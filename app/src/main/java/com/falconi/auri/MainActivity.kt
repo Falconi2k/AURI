@@ -201,7 +201,7 @@ private fun AuriApp() {
     var testSpeaker by remember { mutableStateOf("Мужчина") }
     var running by remember { mutableStateOf(false) }
     var autoSubtitleMode by remember { mutableStateOf(false) }
-    var areaLocked by remember { mutableStateOf(false) }
+    var areaLocked by remember { mutableStateOf(true) }
     var fullFrameMode by remember { mutableStateOf(false) }
     val autoSubtitleArea = SubtitleArea(0.08f, 0.62f, 0.92f, 0.97f)
     var area by remember { mutableStateOf(SubtitleArea(0.06f, 0.68f, 0.94f, 0.94f)) }
@@ -538,7 +538,7 @@ private fun AuriApp() {
                         }
                         Row(Modifier.align(Alignment.TopStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(Icons.Outlined.Fullscreen to (if (fullFrameMode) "Область\nэкрана" else "Во весь\nэкран"), Icons.Outlined.CropFree to "Сбросить\nобласть", Icons.Outlined.Tune to (if (areaLocked) "Изменить\nрамку" else "Закрепить\nрамку"), Icons.Outlined.AutoAwesome to "Авто\nопределение").forEachIndexed { index, item ->
-                                val autoSelected = (index == 3 && autoSubtitleMode) || (index == 0 && fullFrameMode) || (index == 2 && areaLocked)
+                                val autoSelected = (index == 3 && autoSubtitleMode) || (index == 0 && fullFrameMode) || (index == 2 && !areaLocked)
                                 Column(
                                     Modifier.width(when (index) { 2 -> 86.dp; 3 -> 76.dp; else -> 61.dp }).height(54.dp)
                                         .clip(RoundedCornerShape(15.dp))
@@ -547,7 +547,7 @@ private fun AuriApp() {
                                         .clickable {
                                             when (index) {
                                                 0 -> { fullFrameMode = !fullFrameMode; if (fullFrameMode) autoSubtitleMode = false }
-                                                1 -> { autoSubtitleMode = false; fullFrameMode = false; areaLocked = false; area = SubtitleArea(0.06f, 0.68f, 0.94f, 0.94f) }
+                                                1 -> { autoSubtitleMode = false; fullFrameMode = false; areaLocked = true; area = SubtitleArea(0.06f, 0.68f, 0.94f, 0.94f) }
                                                 2 -> { areaLocked = !areaLocked; autoSubtitleMode = false; fullFrameMode = false }
                                                 3 -> {
                                                     if (autoSubtitleMode) {
@@ -565,7 +565,7 @@ private fun AuriApp() {
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Icon(item.first, contentDescription = item.second.replace("\n", " "), tint = if (autoSelected) Color.White else Color.White.copy(alpha = 0.92f), modifier = Modifier.size(if (index == 3) 20.dp else 21.dp))
-                                    Text(item.second, color = Color.White, fontSize = if (index == 3) 9.5.sp else 10.sp, lineHeight = 11.sp, letterSpacing = (-0.15).sp, textAlign = TextAlign.Center, maxLines = 2, fontWeight = if (autoSelected) FontWeight.Bold else FontWeight.Normal)
+                                    Text(item.second, color = Color.White, fontSize = when (index) { 2 -> 8.5.sp; 3 -> 9.5.sp; else -> 10.sp }, lineHeight = 11.sp, letterSpacing = (-0.15).sp, textAlign = TextAlign.Center, maxLines = 2, fontWeight = if (autoSelected) FontWeight.Bold else FontWeight.Normal)
                                 }
                             }
                         }
@@ -716,41 +716,6 @@ private fun AuriApp() {
                                     Button(onClick = { speakText("Проверка озвучки AURI", "auri_test") },
                                         enabled = ttsReady, modifier = Modifier.fillMaxWidth()) { Text("Проверить русский голос") }
                                     Spacer(Modifier.height(14.dp))
-                                    Text("Скорость речи: ${String.format(Locale.US, "%.1f", speechRate)}×", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                    AuriSettingsSlider(
-                                        value = speechRate,
-                                        onValueChange = {
-                                            speechRate = it
-                                            ttsPrefs.edit().putFloat("speech_rate", it).apply()
-                                        }
-                                    )
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text("Медленнее", color = muted, fontSize = 10.sp)
-                                        Text("Быстрее", color = muted, fontSize = 10.sp)
-                                    }
-                                    Spacer(Modifier.height(12.dp))
-                                    Text("Тон голоса: ${String.format(Locale.US, "%.1f", speechPitch)}", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                    AuriSettingsSlider(
-                                        value = speechPitch,
-                                        onValueChange = {
-                                            speechPitch = it
-                                            ttsPrefs.edit().putFloat("speech_pitch", it).apply()
-                                        }
-                                    )
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text("Ниже", color = muted, fontSize = 10.sp)
-                                        Text("Выше", color = muted, fontSize = 10.sp)
-                                    }
-                                    Spacer(Modifier.height(12.dp))
-                                    Text("Громкость речи: ${(speechVolume * 100).toInt()}%", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                    AuriSettingsSlider(
-                                        value = speechVolume,
-                                        onValueChange = {
-                                            speechVolume = it
-                                            ttsPrefs.edit().putFloat("speech_volume", it).apply()
-                                        },
-                                        valueRange = 0.1f..1.0f
-                                    )
                                     Divider(color = Color(0xFFDCE2F2))
                                     Spacer(Modifier.height(14.dp))
                                     Text("ГОЛОСА ПЕРСОНАЖЕЙ", color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
