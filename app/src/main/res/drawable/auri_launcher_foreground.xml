@@ -1,6 +1,6 @@
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@drawable/auri_logo"
-    android:insetLeft="27dp"
-    android:insetTop="27dp"
-    android:insetRight="27dp"
-    android:insetBottom="27dp" />
+    android:insetLeft="36dp"
+    android:insetTop="36dp"
+    android:insetRight="36dp"
+    android:insetBottom="36dp" />
