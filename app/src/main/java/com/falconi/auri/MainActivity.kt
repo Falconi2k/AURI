@@ -10,6 +10,7 @@ import android.graphics.Rect as AndroidRect
 import android.graphics.YuvImage
 import android.os.Bundle
 import android.util.Size
+import android.view.TextureView
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -47,6 +48,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.googlecode.tesseract.android.TessBaseAPI
+import com.mikimn.droiduvc.compose.*
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
@@ -109,6 +111,10 @@ private fun AuriApp() {
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var selectedTab by remember { mutableStateOf(0) }
     var source by remember { mutableStateOf("Тест OCR") }
+    val usbDevices by rememberUvcDevices()
+    var selectedUsbDeviceId by remember { mutableStateOf<String?>(null) }
+    var hdmiPreviewView by remember { mutableStateOf<TextureView?>(null) }
+    val usbDevice = usbDevices.firstOrNull { it.deviceId.toString() == selectedUsbDeviceId } ?: usbDevices.firstOrNull()
     var testFrame by remember { mutableStateOf<Bitmap?>(null) }
     var testSpeaker by remember { mutableStateOf("Мужчина") }
     var running by remember { mutableStateOf(false) }
@@ -219,6 +225,44 @@ private fun AuriApp() {
             }
         }
     }
+    LaunchedEffect(selectedTab, source, running, ocrEngine, hdmiPreviewView) {
+        if (selectedTab != 0 || source != "HDMI" || !running || ocrEngine == null || hdmiPreviewView == null) return@LaunchedEffect
+        val engine = ocrEngine ?: return@LaunchedEffect
+        val preview = hdmiPreviewView ?: return@LaunchedEffect
+        ocrStatus = "HDMI подключён • распознаю субтитры"
+        while (true) {
+            var frame: Bitmap? = null
+            var crop: Bitmap? = null
+            try {
+                frame = preview.getBitmap(960, 540)
+                if (frame != null) {
+                    val activeArea = area
+                    val left = (activeArea.left * frame.width).toInt().coerceIn(0, frame.width - 1)
+                    val top = (activeArea.top * frame.height).toInt().coerceIn(0, frame.height - 1)
+                    val right = (activeArea.right * frame.width).toInt().coerceIn(left + 1, frame.width)
+                    val bottom = (activeArea.bottom * frame.height).toInt().coerceIn(top + 1, frame.height)
+                    crop = Bitmap.createBitmap(frame, left, top, right - left, bottom - top)
+                    val recognized = withContext(Dispatchers.Default) {
+                        synchronized(engine) {
+                            engine.setImage(crop)
+                            val text = engine.utF8Text ?: ""
+                            val confidence = engine.meanConfidence()
+                            engine.clear()
+                            if (confidence >= 55) text else ""
+                        }
+                    }
+                    onRecognized(recognized)
+                }
+            } catch (_: Exception) {
+                // Ignore transient USB frame drops; the next frame may be valid.
+            } finally {
+                if (crop != null && crop !== frame && !crop.isRecycled) crop.recycle()
+                if (frame != null && !frame.isRecycled) frame.recycle()
+            }
+            delay(900L)
+        }
+    }
+
     val blue = Color(0xFF3978F6)
     MaterialTheme(colorScheme = lightColorScheme(primary = blue)) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFFF5F7FB)) {
@@ -265,12 +309,40 @@ private fun AuriApp() {
                                         Text("Нажми «Начать захват»", color = Color(0xFF64748B))
                                     }
                                 }
-                                else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("HDMI / USB", color = Color(0xFF64748B), fontSize = 18.sp)
-                                    Text("Подключи USB-карту захвата", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                                "HDMI" -> {
+                                    if (usbDevice == null) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text("Подключи USB-карту захвата", color = Color(0xFF64748B))
+                                            Text("Проверь OTG-подключение", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                                        }
+                                    } else {
+                                        val usbPermission = rememberUsbPermission(usbDevice)
+                                        if (!usbPermission.granted) {
+                                            Button(onClick = usbPermission.request) { Text("Разрешить доступ к HDMI-карте") }
+                                        } else {
+                                            when (val usbCamera = rememberUvcCamera(usbDevice)) {
+                                                UvcCameraState.Opening -> CircularProgressIndicator()
+                                                is UvcCameraState.Failed -> Text("Ошибка UVC: ${usbCamera.message}", color = Color(0xFFB42318))
+                                                is UvcCameraState.Ready -> {
+                                                    if (usbCamera.modes.isEmpty()) {
+                                                        Text("Карта не предложила поддерживаемые видеорежимы", color = Color(0xFFB42318))
+                                                    } else {
+                                                        UvcCameraPreview(
+                                                            camera = usbCamera.camera,
+                                                            modifier = Modifier.fillMaxSize().background(Color.Black),
+                                                            requestedMode = usbCamera.modes.first(),
+                                                            onError = { _, error -> ocrStatus = "Ошибка HDMI: ${error.message ?: error.javaClass.simpleName}" },
+                                                            onTextureViewCreated = { view -> hdmiPreviewView = view }
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
+                                else -> Text("Выбери источник захвата", color = Color(0xFF64748B))
                             }
-                            if (source == "Камера" && running) {
+                            if (source in setOf("Камера", "HDMI") && running) {
                                 AreaSelector(area = area, onAreaChange = { area = it }, modifier = Modifier.fillMaxSize())
                             }
                         }
@@ -303,7 +375,7 @@ private fun AuriApp() {
                             Text(if (running) "ОСТАНОВИТЬ ЗАХВАТ" else "НАЧАТЬ ЗАХВАТ", fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text(if (!running) "Захват остановлен" else if (source == "Тест OCR") "Тестовый диалог воспроизводится" else "Камера активна • наведи её на субтитры", modifier = Modifier.align(Alignment.CenterHorizontally), color = Color(0xFF718096), fontSize = 12.sp)
+                        Text(if (!running) "Захват остановлен" else if (source == "Тест OCR") "Тестовый диалог воспроизводится" else if (source == "HDMI") "HDMI-карта активна • распознавание субтитров" else "Камера активна • наведи её на субтитры", modifier = Modifier.align(Alignment.CenterHorizontally), color = Color(0xFF718096), fontSize = 12.sp)
                     }
                     1 -> Text("Русская озвучка включается автоматически при распознавании", color = Color(0xFF64748B))
                     2 -> Text("Последняя распознанная фраза: $recognizedText", color = Color(0xFF64748B))
