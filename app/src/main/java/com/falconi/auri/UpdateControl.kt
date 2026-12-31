@@ -160,7 +160,7 @@ fun UpdateControl(showDetails: Boolean = true) {
 
     LaunchedEffect(Unit) { checkUpdates() }
 
-    if (showDetails || update?.available == true) {
+    if (showDetails || update?.available == true || (!checking && update == null)) {
         Column(
             Modifier.fillMaxWidth()
                 .then(if (showDetails) Modifier.padding(vertical = 12.dp) else Modifier
@@ -184,13 +184,17 @@ fun UpdateControl(showDetails: Boolean = true) {
                 } else "${downloaded / 1024 / 1024} МБ скачано")
             }
             Button(
-                enabled = !checking && !downloading && (downloadedApk != null || update?.available == true),
+                enabled = !checking && !downloading && (downloadedApk != null || update?.available == true || update == null),
                 onClick = {
                     val ready = downloadedApk
                     if (ready != null && ready.exists()) {
                         installApk(ready)
                     } else {
-                        val found = update ?: return@Button
+                        val found = update
+                        if (found == null) {
+                            checkUpdates()
+                            return@Button
+                        }
                         downloading = true
                         progress = 0f
                         downloaded = 0L
@@ -223,6 +227,7 @@ fun UpdateControl(showDetails: Boolean = true) {
                     downloading -> "Скачиваю…"
                     downloadedApk != null -> "Повторить установку"
                     update?.available == true -> if (showDetails) "Обновить" else "Обновить сейчас"
+                    update == null -> "Повторить проверку"
                     else -> "Обновлений нет"
                 })
             }
