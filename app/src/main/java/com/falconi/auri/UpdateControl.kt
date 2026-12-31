@@ -157,7 +157,7 @@ fun UpdateControl(showDetails: Boolean = true) {
 
     LaunchedEffect(Unit) { checkUpdates() }
 
-    if (showDetails || update?.available == true || (!checking && update == null)) {
+    if (showDetails || checking || update?.available == true || (!checking && update == null)) {
         Column(
             Modifier.fillMaxWidth()
                 .then(if (showDetails) Modifier.padding(vertical = 12.dp) else Modifier
@@ -170,7 +170,7 @@ fun UpdateControl(showDetails: Boolean = true) {
         ) {
             Text(if (showDetails) "Обновления AURI" else "✨  Доступно обновление AURI")
             Text(update?.let { if (showDetails) "Установлена: v${it.installedVersion} · Последняя: v${it.latestVersion}" else "Новая версия v${it.latestVersion} · Установлена v${it.installedVersion}" } ?: "Версия: проверка…")
-            if (showDetails || downloading || message.startsWith("Ошибка") || message.startsWith("Не удалось")) Text(message)
+            if (showDetails || checking || downloading || message.startsWith("Ошибка") || message.startsWith("Не удалось")) Text(message)
             if (downloading) {
                 LinearProgressIndicator(
                     progress = { progress },
