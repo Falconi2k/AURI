@@ -40,6 +40,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
@@ -452,6 +453,9 @@ private fun AuriApp() {
                 }
                 Spacer(Modifier.height(8.dp))
                 if (selectedTab == 0) {
+                    Column(
+                        Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+                    ) {
                     UpdateControl(showDetails = false)
                     Spacer(Modifier.height(6.dp))
                     Box(Modifier.fillMaxWidth().height(365.dp).clip(RoundedCornerShape(27.dp)).background(Color(0xFF202A40))) {
@@ -575,6 +579,7 @@ private fun AuriApp() {
                     Spacer(Modifier.height(8.dp))
                     Text(if (!running) "Захват остановлен" else if (source == "Тест OCR") "Тестовый диалог воспроизводится" else if (source == "HDMI") "HDMI активен • распознавание субтитров" else "Камера активна • наведи её на субтитры",
                         modifier = Modifier.align(Alignment.CenterHorizontally), color = muted, fontSize = 11.sp)
+                    }
                 } else {
                     Column(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(25.dp)).background(glass)
                         .border(1.dp, Color.White, RoundedCornerShape(25.dp)).padding(18.dp)) {
@@ -819,10 +824,14 @@ private fun AuriApp() {
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(glass)
-                    .border(1.dp, Color.White, RoundedCornerShape(22.dp)).padding(vertical = 9.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(22.dp))
+                        .background(glass).border(1.dp, Color.White, RoundedCornerShape(22.dp))
+                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     listOf(Icons.Outlined.CenterFocusStrong to "Захват", Icons.Outlined.VolumeUp to "Звук", Icons.Outlined.History to "История", Icons.Outlined.Settings to "Настройки").forEachIndexed { index, item ->
                         Column(Modifier.weight(1f).clickable { selectedTab = index }, horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(item.first, contentDescription = item.second, tint = if (selectedTab == index) blue else muted, modifier = Modifier.size(28.dp))
