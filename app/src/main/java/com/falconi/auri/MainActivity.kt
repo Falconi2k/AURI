@@ -4,6 +4,9 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
 import android.graphics.ImageFormat
 import android.graphics.Matrix
 import android.graphics.Rect as AndroidRect
@@ -153,7 +156,7 @@ private fun AuriApp() {
     var ttsReady by remember { mutableStateOf(false) }
     var ttsStatus by remember { mutableStateOf("Запуск системной озвучки…") }
     val ttsPrefs = remember { context.getSharedPreferences("auri_tts", android.content.Context.MODE_PRIVATE) }
-    var speechRate by remember { mutableFloatStateOf(ttsPrefs.getFloat("speech_rate", 1.0f).coerceIn(0.5f, 2.0f)) }
+    var speechRate by remember { mutableFloatStateOf(ttsPrefs.getFloat("speech_rate", 1.15f).coerceIn(0.5f, 2.0f)) }
     var speechPitch by remember { mutableFloatStateOf(ttsPrefs.getFloat("speech_pitch", 1.0f).coerceIn(0.5f, 2.0f)) }
     var speechVolume by remember { mutableFloatStateOf(ttsPrefs.getFloat("speech_volume", 1.0f).coerceIn(0.1f, 1.0f)) }
     var availableVoices by remember { mutableStateOf<List<Voice>>(emptyList()) }
@@ -272,6 +275,9 @@ private fun AuriApp() {
         }
     }
 
+    var pendingSpeechText by remember { mutableStateOf("") }
+    var pendingSpeechCount by remember { mutableIntStateOf(0) }
+
     fun speakText(text: String, utteranceId: String, voiceOverride: String? = null) {
         val engine = tts ?: return
         if (!ttsReady) return
@@ -296,10 +302,22 @@ private fun AuriApp() {
             latestFemaleSpeakerNames.split(Regex("[,;\\n]")).map { it.trim() }.filter { it.isNotBlank() }
         )
         val clean = cleanOcrText(parsed.text)
-        if (clean.isNotBlank() && clean != recognizedText) {
+        if (clean.isNotBlank()) {
             recognizedText = clean
-            if (ttsReady && clean != lastSpoken) {
+            if (clean == lastSpoken) {
+                pendingSpeechText = ""
+                pendingSpeechCount = 0
+            } else if (clean == pendingSpeechText) {
+                pendingSpeechCount++
+            } else {
+                pendingSpeechText = clean
+                pendingSpeechCount = 1
+            }
+            // Speak only after the same subtitle is seen twice, avoiding partial-frame speech.
+            if (ttsReady && clean != lastSpoken && pendingSpeechCount >= 2) {
                 lastSpoken = clean
+                pendingSpeechText = ""
+                pendingSpeechCount = 0
                 val voiceForSpeaker = when (parsed.speaker) {
                     "male" -> latestMaleVoiceName
                     "female" -> latestFemaleVoiceName
@@ -363,12 +381,17 @@ private fun AuriApp() {
                     val frameCrop = Bitmap.createBitmap(frame, left, top, right - left, bottom - top)
                     crop = frameCrop
                     val recognized = withContext(Dispatchers.Default) {
-                        synchronized(engine) {
-                            engine.setImage(frameCrop)
-                            val text = engine.utF8Text ?: ""
-                            val confidence = engine.meanConfidence()
-                            engine.clear()
-                            if (confidence >= 55) text else ""
+                        val prepared = prepareOcrBitmap(frameCrop)
+                        try {
+                            synchronized(engine) {
+                                engine.setImage(prepared)
+                                val text = engine.utF8Text ?: ""
+                                val confidence = engine.meanConfidence()
+                                engine.clear()
+                                if (confidence >= 45) text else ""
+                            }
+                        } finally {
+                            if (!prepared.isRecycled) prepared.recycle()
                         }
                     }
                     onRecognized(recognized)
@@ -379,7 +402,7 @@ private fun AuriApp() {
                 if (crop != null && crop !== frame && !crop.isRecycled) crop.recycle()
                 if (frame != null && !frame.isRecycled) frame.recycle()
             }
-            delay(900L)
+            delay(600L)
         }
     }
 
@@ -774,6 +797,34 @@ private fun AuriApp() {
     }
 }
 
+
+/**
+ * Upscale small subtitle crops and increase luminance contrast before OCR.
+ * This keeps the fast offline model while making thin game subtitle glyphs easier to read.
+ */
+private fun prepareOcrBitmap(source: Bitmap): Bitmap {
+    val targetWidth = 1200
+    val scale = if (source.width in 1 until targetWidth) {
+        (targetWidth.toFloat() / source.width.toFloat()).coerceAtMost(2f)
+    } else 1f
+    val width = (source.width * scale).toInt().coerceAtLeast(1)
+    val height = (source.height * scale).toInt().coerceAtLeast(1)
+    val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(output)
+    val offset = -57.375f
+    val matrix = ColorMatrix(floatArrayOf(
+        0.3190f, 0.4785f, 0.2025f, 0f, offset,
+        0.3190f, 0.4785f, 0.2025f, 0f, offset,
+        0.3190f, 0.4785f, 0.2025f, 0f, offset,
+        0f, 0f, 0f, 1f, 0f
+    ))
+    val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
+        colorFilter = ColorMatrixColorFilter(matrix)
+    }
+    canvas.drawBitmap(source, null, AndroidRect(0, 0, width, height), paint)
+    return output
+}
+
 @Composable
 private fun SingleThumbSlider(
     value: Float,
@@ -979,18 +1030,23 @@ private fun CameraPreview(
                                     val cropFrame = Bitmap.createBitmap(frame, l, t, r - l, b - t)
                                     crop = cropFrame
 
-                                    synchronized(engine) {
-                                        if (cameraActive.get()) {
-                                            engine.setImage(cropFrame)
-                                            val text = engine.utF8Text ?: ""
-                                            val confidence = engine.meanConfidence()
-                                            engine.clear()
-                                            if (confidence >= 55 && cleanOcrText(text).isNotBlank() && cameraActive.get()) {
-                                                ContextCompat.getMainExecutor(ctx).execute {
-                                                    if (cameraActive.get()) currentOnText(text)
+                                    val prepared = prepareOcrBitmap(cropFrame)
+                                    try {
+                                        synchronized(engine) {
+                                            if (cameraActive.get()) {
+                                                engine.setImage(prepared)
+                                                val text = engine.utF8Text ?: ""
+                                                val confidence = engine.meanConfidence()
+                                                engine.clear()
+                                                if (confidence >= 45 && cleanOcrText(text).isNotBlank() && cameraActive.get()) {
+                                                    ContextCompat.getMainExecutor(ctx).execute {
+                                                        if (cameraActive.get()) currentOnText(text)
+                                                    }
                                                 }
                                             }
                                         }
+                                    } finally {
+                                        if (!prepared.isRecycled) prepared.recycle()
                                     }
                                 }
                             }
@@ -1077,7 +1133,7 @@ private fun ImageProxy.toBitmapSafe(): Bitmap? {
         }
     }
     val stream = ByteArrayOutputStream()
-    YuvImage(nv21, ImageFormat.NV21, width, height, null).compressToJpeg(AndroidRect(0, 0, width, height), 78, stream)
+    YuvImage(nv21, ImageFormat.NV21, width, height, null).compressToJpeg(AndroidRect(0, 0, width, height), 90, stream)
     val bytes = stream.toByteArray()
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
 }
