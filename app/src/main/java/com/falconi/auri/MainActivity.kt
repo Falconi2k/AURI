@@ -459,15 +459,20 @@ private fun AuriApp() {
                             "Тест OCR" -> {
                                 testFrame?.let { frame ->
                                     Image(bitmap = frame.asImageBitmap(), contentDescription = "Тестовые субтитры", modifier = Modifier.fillMaxSize())
-                                } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text("Нажми «Начать захват»", color = Color.White)
-                                }
+                                } ?: ModePlaceholder(
+                                    title = "Тестовый режим",
+                                    description = "Проверка распознавания и озвучивания текста"
+                                )
                             }
                             "Камера" -> {
                                 if (cameraGranted && running && ocrEngine != null) {
                                     CameraPreview(Modifier.fillMaxSize(), ocrEngine!!, area, false, autoSubtitleMode, ::onRecognized)
-                                } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text(if (!cameraGranted) "Разреши доступ к камере" else if (ocrEngine == null) "Загружается OCR-модель…" else "Нажми «Начать захват»", color = Color.White)
+                                } else if (!cameraGranted) {
+                                    ModePlaceholder("Доступ к камере", "Разреши AURI использовать камеру")
+                                } else if (ocrEngine == null) {
+                                    ModePlaceholder("Загрузка распознавания", "Подготавливается OCR-модель")
+                                } else {
+                                    ModePlaceholder("Режим камеры", "Наведи камеру на экран с субтитрами")
                                 }
                             }
                             "HDMI" -> {
@@ -990,6 +995,19 @@ private fun TestPreview() {
             Text("The quick brown fox jumps over the lazy dog", color = Color.White, fontSize = 14.sp)
             Spacer(Modifier.height(8.dp))
             Text("Тестовое изображение", color = Color(0xFF9DB8DD), fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun ModePlaceholder(title: String, description: String) {
+    Box(
+        Modifier.fillMaxSize().padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text(description, color = Color(0xFFCCD5E8), fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
         }
     }
 }
