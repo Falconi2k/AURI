@@ -582,13 +582,15 @@ private fun AuriApp() {
                                     }
                                     Spacer(Modifier.height(8.dp))
                                     Text("Тон голоса: ${String.format(Locale.US, "%.1f", speechPitch)}", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                    Slider(
+                                    SingleThumbSlider(
                                         value = speechPitch,
                                         onValueChange = {
                                             speechPitch = it
                                             ttsPrefs.edit().putFloat("speech_pitch", it).apply()
                                         },
-                                        valueRange = 0.5f..2.0f
+                                        valueRange = 0.5f..2.0f,
+                                        activeColor = blue,
+                                        trackColor = Color(0xFFE8DDF5)
                                     )
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text("Ниже", color = muted, fontSize = 10.sp)
@@ -769,6 +771,64 @@ private fun AuriApp() {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SingleThumbSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    activeColor: Color,
+    trackColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val currentValue by rememberUpdatedState(value)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val minValue = valueRange.start
+    val maxValue = valueRange.endInclusive
+    fun updateFromX(x: Float, width: Float) {
+        val fraction = (x / width.coerceAtLeast(1f)).coerceIn(0f, 1f)
+        currentOnValueChange(minValue + (maxValue - minValue) * fraction)
+    }
+    Canvas(
+        modifier
+            .pointerInput(minValue, maxValue) {
+                androidx.compose.foundation.gestures.detectTapGestures { point ->
+                    updateFromX(point.x, size.width.toFloat())
+                }
+            }
+            .pointerInput(minValue, maxValue) {
+                detectDragGestures(
+                    onDragStart = { point -> updateFromX(point.x, size.width.toFloat()) },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        updateFromX(change.position.x, size.width.toFloat())
+                    }
+                )
+            }
+    ) {
+        val radius = 8.dp.toPx()
+        val centerY = size.height / 2f
+        val usableWidth = (size.width - radius * 2f).coerceAtLeast(1f)
+        val fraction = ((currentValue - minValue) / (maxValue - minValue))
+            .coerceIn(0f, 1f)
+        val thumbX = radius + usableWidth * fraction
+        val trackHeight = 7.dp.toPx()
+        drawRoundRect(
+            color = trackColor,
+            topLeft = Offset(radius, centerY - trackHeight / 2f),
+            size = androidx.compose.ui.geometry.Size(usableWidth, trackHeight),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackHeight / 2f)
+        )
+        drawRoundRect(
+            color = activeColor,
+            topLeft = Offset(radius, centerY - trackHeight / 2f),
+            size = androidx.compose.ui.geometry.Size((thumbX - radius).coerceAtLeast(0f), trackHeight),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackHeight / 2f)
+        )
+        drawCircle(color = activeColor, radius = radius, center = Offset(thumbX, centerY))
+        drawCircle(color = Color.White, radius = 2.5.dp.toPx(), center = Offset(thumbX, centerY))
     }
 }
 
