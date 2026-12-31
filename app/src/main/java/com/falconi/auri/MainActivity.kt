@@ -477,9 +477,9 @@ private fun AuriApp() {
                             }
                             "HDMI" -> {
                                 if (usbDevice == null) {
-                                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text("Подключи USB-карту захвата", color = Color.White)
-                                        Text("Проверь OTG-подключение", color = Color(0xFFCCD5E8), fontSize = 12.sp)
+                                    Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Text("Режим HDMI", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("Подключи USB-карту захвата через OTG, чтобы передавать изображение с игрового устройства", color = Color(0xFFCCD5E8), fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
                                     }
                                 } else {
                                     val usbPermission = rememberUsbPermission(usbDevice)
