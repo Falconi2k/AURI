@@ -6,6 +6,10 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -158,13 +162,18 @@ fun UpdateControl(showDetails: Boolean = true) {
 
     if (showDetails || update?.available == true) {
         Column(
-            Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            Modifier.fillMaxWidth()
+                .then(if (showDetails) Modifier.padding(vertical = 12.dp) else Modifier
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(androidx.compose.ui.graphics.Color(0xFFEAF0FF))
+                    .border(1.dp, androidx.compose.ui.graphics.Color(0xFF9BB9FF), RoundedCornerShape(18.dp))
+                    .padding(horizontal = 14.dp, vertical = 9.dp)),
             horizontalAlignment = Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(if (showDetails) 8.dp else 4.dp)
         ) {
-            Text("Обновления AURI")
-            Text(update?.let { "Установлена: v${it.installedVersion} · Последняя: v${it.latestVersion}" } ?: "Версия: проверка…")
-            Text(message)
+            Text(if (showDetails) "Обновления AURI" else "✨  Доступно обновление AURI")
+            Text(update?.let { if (showDetails) "Установлена: v${it.installedVersion} · Последняя: v${it.latestVersion}" else "Новая версия v${it.latestVersion} · Установлена v${it.installedVersion}" } ?: "Версия: проверка…")
+            if (showDetails || downloading || message.startsWith("Ошибка") || message.startsWith("Не удалось")) Text(message)
             if (downloading) {
                 LinearProgressIndicator(
                     progress = { progress },
@@ -213,12 +222,14 @@ fun UpdateControl(showDetails: Boolean = true) {
                     checking -> "Проверяю…"
                     downloading -> "Скачиваю…"
                     downloadedApk != null -> "Повторить установку"
-                    update?.available == true -> "Обновить"
+                    update?.available == true -> if (showDetails) "Обновить" else "Обновить сейчас"
                     else -> "Обновлений нет"
                 })
             }
-            OutlinedButton(enabled = !checking && !downloading, onClick = { checkUpdates() }) {
-                Text("Проверить обновления")
+            if (showDetails) {
+                OutlinedButton(enabled = !checking && !downloading, onClick = { checkUpdates() }) {
+                    Text("Проверить обновления")
+                }
             }
         }
     }
