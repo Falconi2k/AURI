@@ -242,9 +242,10 @@ private fun AuriApp() {
                     val right = (activeArea.right * frame.width).toInt().coerceIn(left + 1, frame.width)
                     val bottom = (activeArea.bottom * frame.height).toInt().coerceIn(top + 1, frame.height)
                     crop = Bitmap.createBitmap(frame, left, top, right - left, bottom - top)
+                    val frameCrop = crop
                     val recognized = withContext(Dispatchers.Default) {
                         synchronized(engine) {
-                            engine.setImage(crop)
+                            engine.setImage(frameCrop)
                             val text = engine.utF8Text ?: ""
                             val confidence = engine.meanConfidence()
                             engine.clear()
