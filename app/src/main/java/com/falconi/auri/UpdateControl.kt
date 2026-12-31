@@ -237,7 +237,7 @@ fun UpdateControl(showDetails: Boolean = true) {
                     val request = DownloadManager.Request(Uri.parse(found.apkUrl))
                         .setTitle("AURI").setDescription("Скачивание обновления")
                         .setMimeType("application/vnd.android.package-archive")
-                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)
+                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                         .setAllowedOverMetered(true).setAllowedOverRoaming(false)
                     try {
                         val id = manager.enqueue(request)
