@@ -429,22 +429,22 @@ private fun AuriApp() {
         }
     }
 
-    val blue = Color(0xFF3978F6)
-    val ink = Color(0xFF202944)
-    val muted = Color(0xFF69738F)
-    val glass = Color(0xBFFFFFFF)
+    val blue = Color(0xFF3478E8)
+    val ink = Color(0xFF1F2A3D)
+    val muted = Color(0xFF748096)
+    val glass = Color(0xEFFFFFFF)
     MaterialTheme(colorScheme = lightColorScheme(primary = blue)) {
-        Surface(Modifier.fillMaxSize(), color = Color(0xFFE9EDFF)) {
+        Surface(Modifier.fillMaxSize(), color = Color(0xFFF3F6FC)) {
             Column(
                 Modifier.fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Color(0xFFDCE4FF), Color(0xFFF1F1FF), Color(0xFFE6EAFE))))
+                    .background(Brush.verticalGradient(listOf(Color(0xFFF5F7FB), Color(0xFFEAF1FA), Color(0xFFF7F9FC))))
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.width(42.dp))
                     Spacer(Modifier.weight(1f))
-                    Text("AURI", fontSize = 29.sp, fontWeight = FontWeight.Light, letterSpacing = 5.sp, color = Color(0xFFD28B91))
+                    Text("AURI", fontSize = 29.sp, fontWeight = FontWeight.Light, letterSpacing = 5.sp, color = Color(0xFF52647D))
                     Spacer(Modifier.weight(1f))
                     Box(Modifier.size(42.dp).clip(CircleShape).background(glass)
                         .border(1.dp, Color.White.copy(alpha = 0.8f), CircleShape)
@@ -459,7 +459,7 @@ private fun AuriApp() {
                     ) {
                     UpdateControl(showDetails = false)
                     Spacer(Modifier.height(6.dp))
-                    Box(Modifier.fillMaxWidth().height(365.dp).clip(RoundedCornerShape(27.dp)).background(Color(0xFF202A40))) {
+                    Box(Modifier.fillMaxWidth().height(365.dp).clip(RoundedCornerShape(27.dp)).background(Brush.verticalGradient(listOf(Color(0xFF17263D), Color(0xFF263A58))))) {
                         when (source) {
                             "Тест OCR" -> {
                                 testFrame?.let { frame ->
@@ -592,8 +592,8 @@ private fun AuriApp() {
                                 Spacer(Modifier.height(16.dp))
                                 Column(
                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                                        .background(Color.White.copy(alpha = 0.62f))
-                                        .border(1.dp, Color.White, RoundedCornerShape(18.dp)).padding(14.dp)
+                                        .background(Color.White.copy(alpha = 0.88f))
+                                        .border(1.dp, Color(0xFFE3EAF4), RoundedCornerShape(18.dp)).padding(14.dp)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Outlined.CenterFocusStrong, contentDescription = null, tint = blue, modifier = Modifier.size(25.dp))
@@ -613,8 +613,8 @@ private fun AuriApp() {
                                 Spacer(Modifier.height(12.dp))
                                 Column(
                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                                        .background(Color.White.copy(alpha = 0.62f))
-                                        .border(1.dp, Color.White, RoundedCornerShape(18.dp)).padding(14.dp)
+                                        .background(Color.White.copy(alpha = 0.88f))
+                                        .border(1.dp, Color(0xFFE3EAF4), RoundedCornerShape(18.dp)).padding(14.dp)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Outlined.VolumeUp, contentDescription = null, tint = blue, modifier = Modifier.size(25.dp))
@@ -804,18 +804,62 @@ private fun AuriApp() {
                                 }
                             }
                             2 -> {
-                                Text("История", color = ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                                Text("История", color = ink, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Распознанные игровые реплики", color = muted, fontSize = 12.sp)
+                                Spacer(Modifier.height(14.dp))
+                                Column(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                                        .background(Color.White).border(1.dp, Color(0xFFE3EAF4), RoundedCornerShape(20.dp))
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Outlined.History, contentDescription = null, tint = blue, modifier = Modifier.size(22.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("ПОСЛЕДНЯЯ ФРАЗА", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Text(recognizedText, color = ink, fontSize = 16.sp, lineHeight = 23.sp)
+                                }
                                 Spacer(Modifier.height(12.dp))
-                                Text("Последняя распознанная фраза", color = muted)
-                                Text(recognizedText, color = ink)
+                                Text("Новые фразы будут отображаться здесь по мере распознавания.", color = muted, fontSize = 11.sp)
                             }
                             else -> {
-                                Text("Настройки", color = ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                                Spacer(Modifier.height(8.dp))
-                                Text("Распознавание: $ocrStatus", color = muted, fontSize = 12.sp)
-                                Text("Озвучка: $ttsStatus", color = muted, fontSize = 12.sp)
+                                Text("Настройки", color = ink, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Состояние компонентов и обновление приложения", color = muted, fontSize = 12.sp)
+                                Spacer(Modifier.height(14.dp))
+                                Column(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                                        .background(Color.White).border(1.dp, Color(0xFFE3EAF4), RoundedCornerShape(20.dp))
+                                        .padding(15.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text("СОСТОЯНИЕ AURI", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Outlined.CenterFocusStrong, contentDescription = null, tint = blue)
+                                        Spacer(Modifier.width(9.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text("Распознавание", color = ink, fontWeight = FontWeight.Medium)
+                                            Text(ocrStatus, color = muted, fontSize = 11.sp)
+                                        }
+                                    }
+                                    Divider(color = Color(0xFFE8EDF4))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Outlined.VolumeUp, contentDescription = null, tint = blue)
+                                        Spacer(Modifier.width(9.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text("Озвучивание", color = ink, fontWeight = FontWeight.Medium)
+                                            Text(ttsStatus, color = muted, fontSize = 11.sp)
+                                        }
+                                    }
+                                }
                                 Spacer(Modifier.height(12.dp))
-                                UpdateControl(showDetails = true)
+                                Column(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                                        .background(Color.White).border(1.dp, Color(0xFFE3EAF4), RoundedCornerShape(20.dp))
+                                        .padding(horizontal = 14.dp, vertical = 4.dp)
+                                ) {
+                                    UpdateControl(showDetails = true)
+                                }
                             }
                         }
                     }
@@ -823,7 +867,7 @@ private fun AuriApp() {
                 Spacer(Modifier.height(8.dp))
                 Row(
                     Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(22.dp))
-                        .background(glass).border(1.dp, Color.White, RoundedCornerShape(22.dp))
+                        .background(Color(0xF7FFFFFF)).border(1.dp, Color(0xFFE1E8F2), RoundedCornerShape(22.dp))
                         .padding(horizontal = 4.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
