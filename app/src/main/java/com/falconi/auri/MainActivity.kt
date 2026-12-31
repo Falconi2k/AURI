@@ -241,8 +241,8 @@ private fun AuriApp() {
                     val top = (activeArea.top * frame.height).toInt().coerceIn(0, frame.height - 1)
                     val right = (activeArea.right * frame.width).toInt().coerceIn(left + 1, frame.width)
                     val bottom = (activeArea.bottom * frame.height).toInt().coerceIn(top + 1, frame.height)
-                    crop = Bitmap.createBitmap(frame, left, top, right - left, bottom - top)
-                    val frameCrop = crop
+                    val frameCrop = Bitmap.createBitmap(frame, left, top, right - left, bottom - top)
+                    crop = frameCrop
                     val recognized = withContext(Dispatchers.Default) {
                         synchronized(engine) {
                             engine.setImage(frameCrop)
