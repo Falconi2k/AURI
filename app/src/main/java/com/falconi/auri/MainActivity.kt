@@ -851,7 +851,7 @@ private fun SingleThumbSlider(
     valueRange: ClosedFloatingPointRange<Float>,
     activeColor: Color,
     trackColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier.fillMaxWidth().height(40.dp)
 ) {
     val currentValue by rememberUpdatedState(value)
     val currentOnValueChange by rememberUpdatedState(onValueChange)
@@ -871,6 +871,11 @@ private fun SingleThumbSlider(
                         updateFromX(change.position.x, size.width.toFloat())
                     }
                 )
+            }
+            .pointerInput(minValue, maxValue) {
+                androidx.compose.foundation.gestures.detectTapGestures { point ->
+                    updateFromX(point.x, size.width.toFloat())
+                }
             }
     ) {
         val radius = 8.dp.toPx()
