@@ -633,13 +633,12 @@ private fun AuriApp() {
                                         enabled = ttsReady, modifier = Modifier.fillMaxWidth()) { Text("Проверить русский голос") }
                                     Spacer(Modifier.height(14.dp))
                                     Text("Скорость речи: ${String.format(Locale.US, "%.1f", speechRate)}×", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                    Slider(
+                                    AuriSettingsSlider(
                                         value = speechRate,
                                         onValueChange = {
                                             speechRate = it
                                             ttsPrefs.edit().putFloat("speech_rate", it).apply()
-                                        },
-                                        valueRange = 0.5f..2.0f
+                                        }
                                     )
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text("Медленнее", color = muted, fontSize = 10.sp)
@@ -647,13 +646,12 @@ private fun AuriApp() {
                                     }
                                     Spacer(Modifier.height(12.dp))
                                     Text("Тон голоса: ${String.format(Locale.US, "%.1f", speechPitch)}", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                    Slider(
+                                    AuriSettingsSlider(
                                         value = speechPitch,
                                         onValueChange = {
                                             speechPitch = it
                                             ttsPrefs.edit().putFloat("speech_pitch", it).apply()
-                                        },
-                                        valueRange = 0.5f..2.0f
+                                        }
                                     )
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text("Ниже", color = muted, fontSize = 10.sp)
@@ -1134,6 +1132,18 @@ private fun CameraPreview(
             view
         },
         update = { }
+    )
+}
+
+@Composable
+private fun AuriSettingsSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit
+) {
+    Slider(
+        value = value,
+        onValueChange = onValueChange,
+        valueRange = 0.5f..2.0f
     )
 }
 
