@@ -28,6 +28,9 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
@@ -612,27 +615,49 @@ private fun AuriApp() {
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
-                        Row(Modifier.weight(1f).height(102.dp).clip(RoundedCornerShape(23.dp)).background(glass)
-                            .border(1.dp, Color.White, RoundedCornerShape(23.dp)).clickable {
-                                if (source == "Камера" && !cameraGranted) cameraPermission.launch(Manifest.permission.CAMERA) else running = !running
-                            }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(62.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF5D91FF), Color(0xFF1758E8)))), contentAlignment = Alignment.Center) {
-                                Icon(if (running) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, contentDescription = if (running) "Пауза" else "Начать", tint = Color.White, modifier = Modifier.size(34.dp))
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text(if (running) "Захват активен" else "Начать захват", color = ink, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                                Text("Захват и распознавание субтитров", color = muted, fontSize = 10.sp, lineHeight = 13.sp)
-                            }
+                    Row(
+                        Modifier.fillMaxWidth().height(94.dp).clip(RoundedCornerShape(23.dp))
+                            .background(glass)
+                            .border(1.dp, Color.White, RoundedCornerShape(23.dp))
+                            .clickable {
+                                if (running) {
+                                    running = false
+                                } else if (source == "Камера" && !cameraGranted) {
+                                    cameraPermission.launch(Manifest.permission.CAMERA)
+                                } else {
+                                    running = true
+                                }
+                            }.padding(horizontal = 15.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier.size(62.dp).clip(CircleShape).background(
+                                if (running) Brush.linearGradient(listOf(Color(0xFFFF6868), Color(0xFFE51D35)))
+                                else Brush.linearGradient(listOf(Color(0xFF5D91FF), Color(0xFF1758E8)))
+                            ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                if (running) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
+                                contentDescription = if (running) "Остановить захват" else "Начать захват",
+                                tint = Color.White,
+                                modifier = Modifier.size(32.dp)
+                            )
                         }
-                        Column(Modifier.width(88.dp).height(102.dp).clip(RoundedCornerShape(23.dp)).background(glass)
-                            .border(1.dp, Color.White, RoundedCornerShape(23.dp)).clickable { running = false }.padding(10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Icon(Icons.Outlined.Stop, contentDescription = "Остановить", tint = ink, modifier = Modifier.size(25.dp))
-                            Spacer(Modifier.height(5.dp))
-                            Text("Остановить", color = ink, fontSize = 12.sp)
+                        Spacer(Modifier.width(13.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (running) "Остановить захват" else "Начать захват",
+                                color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                            Text(
+                                if (running) "Идёт распознавание экрана…" else "Готов к распознаванию субтитров",
+                                color = muted, fontSize = 10.sp, lineHeight = 13.sp, maxLines = 2
+                            )
                         }
+                        Spacer(Modifier.width(8.dp))
+                        AuriWaveform(running = running, modifier = Modifier.width(58.dp).height(44.dp))
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(if (!running) "Захват остановлен" else if (source == "Тест OCR") "Тестовый диалог воспроизводится" else if (source == "HDMI") "HDMI активен • распознавание субтитров" else "Камера активна • наведи её на субтитры",
@@ -1244,6 +1269,50 @@ private fun AuriSettingsSlider(
         onValueChange = onValueChange,
         valueRange = 0.5f..2.0f
     )
+}
+
+@Composable
+private fun AuriWaveform(running: Boolean, modifier: Modifier = Modifier) {
+    // One lightweight animation drives all bars; no microphone/audio analysis is used.
+    val phase = remember { Animatable(0.12f) }
+    LaunchedEffect(running) {
+        if (running) {
+            while (true) {
+                phase.animateTo(1f, animationSpec = tween(durationMillis = 720, easing = LinearEasing))
+                phase.snapTo(0f)
+            }
+        } else {
+            phase.snapTo(0.12f)
+        }
+    }
+    val barColors = listOf(
+        Color(0xFF3BA6C8),
+        Color(0xFF398CCB),
+        Color(0xFF527BD8),
+        Color(0xFF7768D9),
+        Color(0xFF9A5DCE)
+    )
+    Canvas(modifier) {
+        val count = 5
+        val barWidth = size.width * 0.085f
+        val gap = (size.width - barWidth * count) / (count + 1)
+        val maxHeight = size.height * 0.9f
+        for (index in 0 until count) {
+            val wave = if (running) {
+                (kotlin.math.sin(phase.value * 6.28318f + index * 0.92f) + 1f) / 2f
+            } else {
+                listOf(0.28f, 0.46f, 0.34f, 0.58f, 0.32f)[index]
+            }
+            val barHeight = maxHeight * (0.2f + wave * 0.8f)
+            val x = gap * (index + 1) + barWidth * index
+            drawRoundRect(
+                color = barColors[index],
+                topLeft = androidx.compose.ui.geometry.Offset(x, (size.height - barHeight) / 2f),
+                size = androidx.compose.ui.geometry.Size(barWidth, barHeight),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth / 2f)
+            )
+        }
+    }
 }
 
 private fun makeTestSubtitleBitmap(text: String): Bitmap {
