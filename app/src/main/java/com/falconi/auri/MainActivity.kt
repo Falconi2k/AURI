@@ -23,6 +23,11 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
@@ -265,124 +270,180 @@ private fun AuriApp() {
     }
 
     val blue = Color(0xFF3978F6)
+    val ink = Color(0xFF202944)
+    val muted = Color(0xFF69738F)
+    val glass = Color(0xBFFFFFFF)
     MaterialTheme(colorScheme = lightColorScheme(primary = blue)) {
-        Surface(Modifier.fillMaxSize(), color = Color(0xFFF5F7FB)) {
-            Column(Modifier.fillMaxSize().padding(18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("AURI", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color(0xFF17243A))
+        Surface(Modifier.fillMaxSize(), color = Color(0xFFE9EDFF)) {
+            Column(
+                Modifier.fillMaxSize()
+                    .background(Brush.verticalGradient(listOf(Color(0xFFDCE4FF), Color(0xFFF1F1FF), Color(0xFFE6EAFE))))
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(42.dp))
                     Spacer(Modifier.weight(1f))
-                    Text("LIVE SUBTITLE VOICE", fontSize = 10.sp, color = Color(0xFF718096))
-                }
-                Spacer(Modifier.height(18.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Захват", "Звук", "История", "Настройки").forEachIndexed { index, label ->
-                        FilterChip(selected = selectedTab == index, onClick = { selectedTab = index }, label = { Text(label) })
+                    Text("AURI", fontSize = 29.sp, fontWeight = FontWeight.Light, letterSpacing = 5.sp, color = Color(0xFFD28B91))
+                    Spacer(Modifier.weight(1f))
+                    Box(Modifier.size(42.dp).clip(CircleShape).background(glass)
+                        .border(1.dp, Color.White.copy(alpha = 0.8f), CircleShape)
+                        .clickable { selectedTab = 3 }, contentAlignment = Alignment.Center) {
+                        Text("⚙", fontSize = 25.sp, color = ink)
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-                when (selectedTab) {
-                    0 -> {
-                        Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFFE8EDF5), RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
-                            when (source) {
-                                "Тест OCR" -> {
-                                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                        Text("ТЕСТОВЫЙ ДИАЛОГ • $testSpeaker", color = Color(0xFF64748B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                        Spacer(Modifier.height(14.dp))
-                                        testFrame?.let { frame ->
-                                            Image(bitmap = frame.asImageBitmap(), contentDescription = "Тестовые субтитры", modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
-                                        } ?: Text("Нажми «Начать захват»", color = Color(0xFF64748B))
-                                    }
+                Spacer(Modifier.height(8.dp))
+                if (selectedTab == 0) {
+                    Box(Modifier.fillMaxWidth().height(405.dp).clip(RoundedCornerShape(27.dp)).background(Color(0xFF202A40))) {
+                        when (source) {
+                            "Тест OCR" -> {
+                                testFrame?.let { frame ->
+                                    Image(bitmap = frame.asImageBitmap(), contentDescription = "Тестовые субтитры", modifier = Modifier.fillMaxSize())
+                                } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Нажми «Начать захват»", color = Color.White)
                                 }
-                                "Камера" -> {
-                                    if (cameraGranted && running && ocrEngine != null) {
-                                        CameraPreview(
-                                            modifier = Modifier.fillMaxSize(),
-                                            engine = ocrEngine!!,
-                                            area = area,
-                                            fullFrame = source == "Тест OCR",
-                                            onText = ::onRecognized
-                                        )
-                                    } else if (!cameraGranted) {
-                                        Text("Для камеры нужно разрешение", color = Color(0xFF64748B))
-                                    } else if (ocrEngine == null) {
-                                        Text("Загружается OCR-модель…", color = Color(0xFF64748B))
-                                    } else {
-                                        Text("Нажми «Начать захват»", color = Color(0xFF64748B))
-                                    }
+                            }
+                            "Камера" -> {
+                                if (cameraGranted && running && ocrEngine != null) {
+                                    CameraPreview(Modifier.fillMaxSize(), ocrEngine!!, area, false, ::onRecognized)
+                                } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text(if (!cameraGranted) "Разреши доступ к камере" else if (ocrEngine == null) "Загружается OCR-модель…" else "Нажми «Начать захват»", color = Color.White)
                                 }
-                                "HDMI" -> {
-                                    if (usbDevice == null) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Text("Подключи USB-карту захвата", color = Color(0xFF64748B))
-                                            Text("Проверь OTG-подключение", color = Color(0xFF94A3B8), fontSize = 12.sp)
-                                        }
+                            }
+                            "HDMI" -> {
+                                if (usbDevice == null) {
+                                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("Подключи USB-карту захвата", color = Color.White)
+                                        Text("Проверь OTG-подключение", color = Color(0xFFCCD5E8), fontSize = 12.sp)
+                                    }
+                                } else {
+                                    val usbPermission = rememberUsbPermission(usbDevice)
+                                    if (!usbPermission.granted) {
+                                        Button(onClick = usbPermission.request, modifier = Modifier.align(Alignment.Center)) { Text("Разрешить доступ к HDMI-карте") }
                                     } else {
-                                        val usbPermission = rememberUsbPermission(usbDevice)
-                                        if (!usbPermission.granted) {
-                                            Button(onClick = usbPermission.request) { Text("Разрешить доступ к HDMI-карте") }
-                                        } else {
-                                            when (val usbCamera = rememberUvcCamera(usbDevice)) {
-                                                UvcCameraState.Opening -> CircularProgressIndicator()
-                                                is UvcCameraState.Failed -> Text("Ошибка UVC: ${usbCamera.message}", color = Color(0xFFB42318))
-                                                is UvcCameraState.Ready -> {
-                                                    if (usbCamera.modes.isEmpty()) {
-                                                        Text("Карта не предложила поддерживаемые видеорежимы", color = Color(0xFFB42318))
-                                                    } else {
-                                                        UvcCameraPreview(
-                                                            camera = usbCamera.camera,
-                                                            modifier = Modifier.fillMaxSize().background(Color.Black),
-                                                            requestedMode = usbCamera.modes.first(),
-                                                            onError = { _, error -> ocrStatus = "Ошибка HDMI: ${error.message ?: error.javaClass.simpleName}" },
-                                                            onTextureViewCreated = { view -> hdmiPreviewView = view }
-                                                        )
-                                                    }
-                                                }
+                                        when (val usbCamera = rememberUvcCamera(usbDevice)) {
+                                            UvcCameraState.Opening -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                                            is UvcCameraState.Failed -> Text("Ошибка UVC: \${usbCamera.message}", Modifier.align(Alignment.Center), color = Color.White)
+                                            is UvcCameraState.Ready -> {
+                                                if (usbCamera.modes.isEmpty()) {
+                                                    Text("Нет поддерживаемых видеорежимов", Modifier.align(Alignment.Center), color = Color.White)
+                                                } else UvcCameraPreview(
+                                                    camera = usbCamera.camera, modifier = Modifier.fillMaxSize(),
+                                                    requestedMode = usbCamera.modes.first(),
+                                                    onError = { _, error -> ocrStatus = "Ошибка HDMI: \${error.message ?: error.javaClass.simpleName}" },
+                                                    onTextureViewCreated = { view -> hdmiPreviewView = view }
+                                                )
                                             }
                                         }
                                     }
                                 }
-                                else -> Text("Выбери источник захвата", color = Color(0xFF64748B))
-                            }
-                            if (source in setOf("Камера", "HDMI") && running) {
-                                AreaSelector(area = area, onAreaChange = { area = it }, modifier = Modifier.fillMaxSize())
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Text(ocrStatus, color = Color(0xFF64748B), fontSize = 12.sp)
-                        Text(ttsStatus, color = Color(0xFF64748B), fontSize = 12.sp)
-                        Text("Распознано: $recognizedText", color = Color(0xFF17243A), fontSize = 13.sp, maxLines = 2)
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = { tts?.speak("Проверка озвучки AURI", TextToSpeech.QUEUE_FLUSH, null, "auri_test") },
-                            enabled = ttsReady,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Проверить русский голос") }
-                        Spacer(Modifier.height(10.dp))
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            listOf("HDMI", "Камера", "Тест OCR").forEach { item ->
-                                FilterChip(selected = source == item, onClick = { source = item; running = false }, label = { Text(item) })
+                        Row(Modifier.align(Alignment.TopStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("⛶" to "Во весь\nэкран", "▣" to "Сбросить\nобласть", "☷" to "Настроить\nрамку", "✦" to "Авто\nопределение").forEachIndexed { index, item ->
+                                Column(Modifier.width(61.dp).clip(RoundedCornerShape(15.dp)).background(Color(0x992A344B))
+                                    .clickable {
+                                        when (index) {
+                                            1, 3 -> area = SubtitleArea(0.06f, 0.68f, 0.94f, 0.94f)
+                                            2 -> if (!running) running = true
+                                        }
+                                    }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(item.first, color = Color.White, fontSize = 20.sp)
+                                    Text(item.second, color = Color.White, fontSize = 10.sp, lineHeight = 12.sp)
+                                }
                             }
                         }
-                        Spacer(Modifier.height(10.dp))
-                        Button(
-                            onClick = {
-                                if (source == "Камера" && !cameraGranted) cameraPermission.launch(Manifest.permission.CAMERA)
-                                else running = !running
-                            },
-                            modifier = Modifier.fillMaxWidth().height(54.dp),
-                            shape = RoundedCornerShape(18.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = if (running) Color(0xFFE34B55) else blue)
-                        ) {
-                            Text(if (running) "ОСТАНОВИТЬ ЗАХВАТ" else "НАЧАТЬ ЗАХВАТ", fontWeight = FontWeight.Bold)
+                        if (source in setOf("Камера", "HDMI") && running) {
+                            AreaSelector(area, { area = it }, Modifier.fillMaxSize())
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Text(if (!running) "Захват остановлен" else if (source == "Тест OCR") "Тестовый диалог воспроизводится" else if (source == "HDMI") "HDMI-карта активна • распознавание субтитров" else "Камера активна • наведи её на субтитры", modifier = Modifier.align(Alignment.CenterHorizontally), color = Color(0xFF718096), fontSize = 12.sp)
+                        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(13.dp))
+                            .background(Color(0xD91B2030)).border(2.dp, Color(0xFF4387FF), RoundedCornerShape(13.dp))
+                            .padding(horizontal = 12.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(recognizedText.takeIf { it.isNotBlank() } ?: "Здесь появятся субтитры", color = Color.White, fontSize = 16.sp, lineHeight = 22.sp, maxLines = 3)
+                        }
                     }
-                    1 -> Text("Русская озвучка включается автоматически при распознавании", color = Color(0xFF64748B))
-                    2 -> Text("Последняя распознанная фраза: $recognizedText", color = Color(0xFF64748B))
-                    else -> Text("Обновления AURI")
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(glass)
+                        .border(1.dp, Color.White, RoundedCornerShape(22.dp)).padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Режимы", color = ink, fontSize = 13.sp, modifier = Modifier.padding(start = 5.dp))
+                        listOf("HDMI", "Камера", "Тест OCR").forEach { item ->
+                            val active = source == item
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(17.dp))
+                                .background(if (active) Color(0xFFDCE7FF) else Color(0x66FFFFFF))
+                                .border(if (active) 1.5.dp else 0.5.dp, if (active) Color(0xFF8EB3FF) else Color.White, RoundedCornerShape(17.dp))
+                                .clickable { source = item; running = false }.padding(vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(when (item) { "HDMI" -> "▱"; "Камера" -> "◎"; else -> "⚗" }, fontSize = 22.sp, color = if (active) blue else ink)
+                                Text(if (item == "Тест OCR") "Тестовый" else item, fontSize = 12.sp, color = if (active) blue else ink)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.weight(1f).height(102.dp).clip(RoundedCornerShape(23.dp)).background(glass)
+                            .border(1.dp, Color.White, RoundedCornerShape(23.dp)).clickable {
+                                if (source == "Камера" && !cameraGranted) cameraPermission.launch(Manifest.permission.CAMERA) else running = !running
+                            }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(62.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF5D91FF), Color(0xFF1758E8)))), contentAlignment = Alignment.Center) {
+                                Text(if (running) "Ⅱ" else "▶", color = Color.White, fontSize = 28.sp)
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(if (running) "Захват активен" else "Начать захват", color = ink, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                                Text("Захват и распознавание субтитров", color = muted, fontSize = 10.sp, lineHeight = 13.sp)
+                            }
+                        }
+                        Column(Modifier.width(88.dp).height(102.dp).clip(RoundedCornerShape(23.dp)).background(glass)
+                            .border(1.dp, Color.White, RoundedCornerShape(23.dp)).clickable { running = false }.padding(10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Text("■", color = ink, fontSize = 24.sp)
+                            Spacer(Modifier.height(5.dp))
+                            Text("Остановить", color = ink, fontSize = 12.sp)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(if (!running) "Захват остановлен" else if (source == "Тест OCR") "Тестовый диалог воспроизводится" else if (source == "HDMI") "HDMI активен • распознавание субтитров" else "Камера активна • наведи её на субтитры",
+                        modifier = Modifier.align(Alignment.CenterHorizontally), color = muted, fontSize = 11.sp)
+                } else {
+                    Column(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(25.dp)).background(glass)
+                        .border(1.dp, Color.White, RoundedCornerShape(25.dp)).padding(18.dp)) {
+                        when (selectedTab) {
+                            1 -> {
+                                Text("Звук", color = ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.height(12.dp))
+                                Text(ttsStatus, color = muted)
+                                Spacer(Modifier.height(14.dp))
+                                Button(onClick = { tts?.speak("Проверка озвучки AURI", TextToSpeech.QUEUE_FLUSH, null, "auri_test") },
+                                    enabled = ttsReady, modifier = Modifier.fillMaxWidth()) { Text("Проверить русский голос") }
+                            }
+                            2 -> {
+                                Text("История", color = ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.height(12.dp))
+                                Text("Последняя распознанная фраза", color = muted)
+                                Text(recognizedText, color = ink)
+                            }
+                            else -> {
+                                Text("Настройки", color = ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.height(8.dp))
+                                Text("Распознавание: $ocrStatus", color = muted, fontSize = 12.sp)
+                                Text("Озвучка: $ttsStatus", color = muted, fontSize = 12.sp)
+                                Spacer(Modifier.height(12.dp))
+                                UpdateControl(showDetails = true)
+                            }
+                        }
+                    }
                 }
-                UpdateControl(showDetails = selectedTab == 3)
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(glass)
+                    .border(1.dp, Color.White, RoundedCornerShape(22.dp)).padding(vertical = 9.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    listOf("⌗" to "Захват", "◖" to "Звук", "◷" to "История", "⚙" to "Настройки").forEachIndexed { index, item ->
+                        Column(Modifier.weight(1f).clickable { selectedTab = index }, horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(item.first, color = if (selectedTab == index) blue else muted, fontSize = 25.sp)
+                            Text(item.second, color = if (selectedTab == index) blue else muted, fontSize = 11.sp)
+                        }
+                    }
+                }
             }
         }
     }
