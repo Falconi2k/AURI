@@ -1000,11 +1000,13 @@ private fun CameraPreview(
     engine: TessBaseAPI,
     area: SubtitleArea,
     fullFrame: Boolean = false,
+    autoDetect: Boolean = false,
     onText: (String) -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentArea by rememberUpdatedState(area)
+    val currentAutoDetect by rememberUpdatedState(autoDetect)
     val currentOnText by rememberUpdatedState(onText)
     val analyzerExecutor = remember { Executors.newSingleThreadExecutor() }
     val lastRun = remember { AtomicLong(0L) }
@@ -1059,7 +1061,7 @@ private fun CameraPreview(
                                     } else bitmap
 
                                     val frame = rotated!!
-                                    val activeArea = currentArea
+                                    val activeArea = if (currentAutoDetect) SubtitleArea(0.08f, 0.62f, 0.92f, 0.97f) else currentArea
                                     val l = if (fullFrame) 0 else (activeArea.left * frame.width).toInt().coerceIn(0, frame.width - 1)
                                     val t = if (fullFrame) 0 else (activeArea.top * frame.height).toInt().coerceIn(0, frame.height - 1)
                                     val r = if (fullFrame) frame.width else (activeArea.right * frame.width).toInt().coerceIn(l + 1, frame.width)
