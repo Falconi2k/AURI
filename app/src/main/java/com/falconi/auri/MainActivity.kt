@@ -50,6 +50,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Tv
@@ -562,7 +564,7 @@ private fun AuriApp() {
                                         }.padding(vertical = 8.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    Icon(item.first, contentDescription = item.second.replace("\n", " "), tint = if (autoSelected) Color.White else Color.White.copy(alpha = 0.92f), modifier = Modifier.size(if (index == 3) 20.dp else 21.dp))
+                                    Icon(if (index == 2) { if (areaLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen } else item.first, contentDescription = item.second.replace("\n", " "), tint = if (autoSelected) Color.White else Color.White.copy(alpha = 0.92f), modifier = Modifier.size(if (index == 3) 20.dp else 21.dp))
                                     Text(item.second, color = Color.White, fontSize = if (index == 3) 9.5.sp else 10.sp, lineHeight = 11.sp, letterSpacing = (-0.15).sp, textAlign = TextAlign.Center, maxLines = 2, fontWeight = if (autoSelected) FontWeight.Bold else FontWeight.Normal)
                                 }
                             }
@@ -741,7 +743,7 @@ private fun AuriApp() {
                                     }
                                     Spacer(Modifier.height(12.dp))
                                     Text("Громкость речи: ${(speechVolume * 100).toInt()}%", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                    Slider(
+                                    AuriSettingsSlider(
                                         value = speechVolume,
                                         onValueChange = {
                                             speechVolume = it
@@ -1262,10 +1264,11 @@ private fun CameraPreview(
 @Composable
 private fun AuriSettingsSlider(
     value: Float,
-    onValueChange: (Float) -> Unit
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float> = 0.5f..2.0f
 ) {
-    val minValue = 0.5f
-    val maxValue = 2.0f
+    val minValue = valueRange.start
+    val maxValue = valueRange.endInclusive
     val fraction = ((value - minValue) / (maxValue - minValue)).coerceIn(0f, 1f)
     val blue = Color(0xFF397DEB)
     val paleTrack = Color(0xFFDCE6F5)
@@ -1276,13 +1279,19 @@ private fun AuriSettingsSlider(
             .height(42.dp)
             .pointerInput(Unit) {
                 detectTapGestures { point ->
-                    onValueChange(minValue + (point.x / size.width).coerceIn(0f, 1f) * (maxValue - minValue))
+                    val radius = 11.dp.toPx()
+                    val usableWidth = (size.width - radius * 2f).coerceAtLeast(1f)
+                    val fraction = ((point.x - radius) / usableWidth).coerceIn(0f, 1f)
+                    onValueChange(minValue + fraction * (maxValue - minValue))
                 }
             }
             .pointerInput(Unit) {
                 detectDragGestures { change, _ ->
                     change.consume()
-                    onValueChange(minValue + (change.position.x / size.width).coerceIn(0f, 1f) * (maxValue - minValue))
+                    val radius = 11.dp.toPx()
+                    val usableWidth = (size.width - radius * 2f).coerceAtLeast(1f)
+                    val fraction = ((change.position.x - radius) / usableWidth).coerceIn(0f, 1f)
+                    onValueChange(minValue + fraction * (maxValue - minValue))
                 }
             }
     ) {
