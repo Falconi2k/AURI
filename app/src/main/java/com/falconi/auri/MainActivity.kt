@@ -37,7 +37,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -626,15 +625,13 @@ private fun AuriApp() {
                                     }
                                     Spacer(Modifier.height(8.dp))
                                     Text("Тон голоса: ${String.format(Locale.US, "%.1f", speechPitch)}", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                    SingleThumbSlider(
+                                    Slider(
                                         value = speechPitch,
                                         onValueChange = {
                                             speechPitch = it
                                             ttsPrefs.edit().putFloat("speech_pitch", it).apply()
                                         },
-                                        valueRange = 0.5f..2.0f,
-                                        activeColor = blue,
-                                        trackColor = Color(0xFFE8DDF5)
+                                        valueRange = 0.5f..2.0f
                                     )
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text("Ниже", color = muted, fontSize = 10.sp)
@@ -875,11 +872,7 @@ private fun SingleThumbSlider(
                     }
                 )
             }
-            .pointerInput(minValue, maxValue) {
-                androidx.compose.foundation.gestures.detectTapGestures { point ->
-                    updateFromX(point.x, size.width.toFloat())
-                }
-            }
+
     ) {
         val radius = 8.dp.toPx()
         val centerY = size.height / 2f
