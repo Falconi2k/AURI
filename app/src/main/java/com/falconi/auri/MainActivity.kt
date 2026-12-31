@@ -283,7 +283,25 @@ private fun AuriApp() {
         if (!ttsReady) return
         // Apply the selected voice and all sound controls to every real/test utterance.
         try {
-            latestVoices.firstOrNull { it.name == (voiceOverride ?: latestVoiceName) }?.let { engine.setVoice(it) }
+            // A character-specific voice is used only if it belongs to the active TTS engine.
+            // Otherwise fall back to the selected main Russian voice, then to an available Russian voice.
+            val requestedName = voiceOverride?.takeIf { name -> latestVoices.any { it.name == name } }
+                ?: latestVoiceName.takeIf { name -> latestVoices.any { it.name == name } }
+            val chosenVoice = latestVoices.firstOrNull { it.name == requestedName }
+                ?: latestVoices.firstOrNull { it.locale.language.equals("ru", ignoreCase = true) }
+            if (chosenVoice != null) {
+                val voiceResult = engine.setVoice(chosenVoice)
+                if (voiceResult != TextToSpeech.SUCCESS) {
+                    // Some engines need the locale re-applied before accepting a concrete voice.
+                    engine.setLanguage(chosenVoice.locale)
+                    val retry = engine.setVoice(chosenVoice)
+                    if (retry != TextToSpeech.SUCCESS) {
+                        ttsStatus = "Движок не применил голос «${chosenVoice.name}»"
+                    }
+                }
+            } else {
+                ttsStatus = "У выбранного движка нет доступного русского голоса"
+            }
             engine.setSpeechRate(latestSpeechRate.coerceIn(0.5f, 2.0f))
             engine.setPitch(latestSpeechPitch.coerceIn(0.5f, 2.0f))
             val params = AndroidBundle().apply {
@@ -747,7 +765,8 @@ private fun AuriApp() {
                                                     onClick = {
                                                         selectedVoiceName = voice.name
                                                         ttsPrefs.edit().putString("voice_name", voice.name).apply()
-                                                        try { tts?.setVoice(voice) } catch (_: Exception) { }
+                                                        val result = try { tts?.setVoice(voice) ?: TextToSpeech.ERROR } catch (_: Exception) { TextToSpeech.ERROR }
+                                                        ttsStatus = if (result == TextToSpeech.SUCCESS) "Выбран голос: ${voice.name}" else "Движок пока не применил этот голос"
                                                         voiceMenuExpanded = false
                                                     }
                                                 )
@@ -874,7 +893,6 @@ private fun SingleThumbSlider(
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackHeight / 2f)
         )
         drawCircle(color = activeColor, radius = radius, center = Offset(thumbX, centerY))
-        drawCircle(color = Color.White, radius = 2.5.dp.toPx(), center = Offset(thumbX, centerY))
     }
 }
 
