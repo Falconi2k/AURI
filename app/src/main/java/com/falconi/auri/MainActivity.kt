@@ -424,12 +424,53 @@ private fun AuriApp() {
                         .border(1.dp, Color.White, RoundedCornerShape(25.dp)).padding(18.dp)) {
                         when (selectedTab) {
                             1 -> {
-                                Text("Звук", color = ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Звук и обработка текста", color = ink, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.height(6.dp))
+                                Text("Два независимых движка отвечают за работу AURI", color = muted, fontSize = 12.sp)
+                                Spacer(Modifier.height(16.dp))
+                                Column(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                                        .background(Color.White.copy(alpha = 0.62f))
+                                        .border(1.dp, Color.White, RoundedCornerShape(18.dp)).padding(14.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Outlined.Visibility, contentDescription = null, tint = blue, modifier = Modifier.size(25.dp))
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text("РАСПОЗНАВАНИЕ ТЕКСТА", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text("Tesseract OCR", color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                    Spacer(Modifier.height(7.dp))
+                                    Text("Считывает субтитры с изображения и превращает их в текст.", color = ink, fontSize = 12.sp)
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(ocrStatus, color = muted, fontSize = 11.sp)
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("Другие движки распознавания — в будущих версиях", color = muted, fontSize = 11.sp)
+                                }
                                 Spacer(Modifier.height(12.dp))
-                                Text(ttsStatus, color = muted)
-                                Spacer(Modifier.height(14.dp))
-                                Button(onClick = { tts?.speak("Проверка озвучки AURI", TextToSpeech.QUEUE_FLUSH, null, "auri_test") },
-                                    enabled = ttsReady, modifier = Modifier.fillMaxWidth()) { Text("Проверить русский голос") }
+                                Column(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                                        .background(Color.White.copy(alpha = 0.62f))
+                                        .border(1.dp, Color.White, RoundedCornerShape(18.dp)).padding(14.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Outlined.RecordVoiceOver, contentDescription = null, tint = blue, modifier = Modifier.size(25.dp))
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text("ОЗВУЧИВАНИЕ", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text("Android Text-to-Speech", color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                    Spacer(Modifier.height(7.dp))
+                                    Text("Произносит распознанные субтитры выбранным системным голосом.", color = ink, fontSize = 12.sp)
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(ttsStatus, color = muted, fontSize = 11.sp)
+                                    Spacer(Modifier.height(10.dp))
+                                    Button(onClick = { tts?.speak("Проверка озвучки AURI", TextToSpeech.QUEUE_FLUSH, null, "auri_test") },
+                                        enabled = ttsReady, modifier = Modifier.fillMaxWidth()) { Text("Проверить русский голос") }
+                                    Text("Другие голоса и движки озвучивания — в будущих версиях", color = muted, fontSize = 11.sp)
+                                }
                             }
                             2 -> {
                                 Text("История", color = ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
