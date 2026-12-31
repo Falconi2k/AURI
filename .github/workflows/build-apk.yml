@@ -40,6 +40,9 @@ jobs:
           curl -L --fail --retry 3 https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/rus.traineddata -o app/src/main/assets/tessdata/rus.traineddata
           test -s app/src/main/assets/tessdata/eng.traineddata
           test -s app/src/main/assets/tessdata/rus.traineddata
+      - name: Add USB UVC capture dependency
+        run: |
+          sed -i '/implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")/i\    implementation("io.github.mikimn:droiduvc-compose:0.2.1")' app/build.gradle.kts
       - name: Build signed APK
         run: gradle assembleDebug --no-daemon
       - name: Rename APK
