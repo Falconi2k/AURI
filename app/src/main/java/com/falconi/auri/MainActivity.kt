@@ -44,7 +44,7 @@ import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.CameraAlt
-import androidx.compose.material.icons.outlined.DevicesOther
+import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Stop
@@ -479,16 +479,14 @@ private fun AuriApp() {
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(glass)
                         .border(1.dp, Color.White, RoundedCornerShape(22.dp)).padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Режимы", color = ink, fontSize = 13.sp, modifier = Modifier.padding(start = 5.dp))
                         listOf("HDMI", "Камера", "Тест OCR").forEach { item ->
                             val active = source == item
-                            Column(Modifier.weight(1f).clip(RoundedCornerShape(17.dp))
+                            Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(17.dp))
                                 .background(if (active) Color(0xFFDCE7FF) else Color(0x66FFFFFF))
                                 .border(if (active) 1.5.dp else 0.5.dp, if (active) Color(0xFF8EB3FF) else Color.White, RoundedCornerShape(17.dp))
-                                .clickable { source = item; running = false }.padding(vertical = 10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(when (item) { "HDMI" -> Icons.Outlined.DevicesOther; "Камера" -> Icons.Outlined.CameraAlt; else -> Icons.Outlined.Science }, contentDescription = item, modifier = Modifier.size(24.dp), tint = if (active) blue else ink)
-                                Text(if (item == "Тест OCR") "Тестовый" else item, fontSize = 12.sp, color = if (active) blue else ink)
+                                .clickable { source = item; running = false },
+                                contentAlignment = Alignment.Center) {
+                                Icon(when (item) { "HDMI" -> Icons.Outlined.Tv; "Камера" -> Icons.Outlined.CameraAlt; else -> Icons.Outlined.Science }, contentDescription = item, modifier = Modifier.size(27.dp), tint = if (active) blue else ink)
                             }
                         }
                     }
