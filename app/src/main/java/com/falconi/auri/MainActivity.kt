@@ -36,6 +36,21 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CropFree
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.Hdmi
+import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.CenterFocusStrong
+import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -288,7 +303,7 @@ private fun AuriApp() {
                     Box(Modifier.size(42.dp).clip(CircleShape).background(glass)
                         .border(1.dp, Color.White.copy(alpha = 0.8f), CircleShape)
                         .clickable { selectedTab = 3 }, contentAlignment = Alignment.Center) {
-                        Text("⚙", fontSize = 25.sp, color = ink)
+                        Icon(Icons.Outlined.Settings, contentDescription = "Настройки", tint = ink, modifier = Modifier.size(25.dp))
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -339,7 +354,7 @@ private fun AuriApp() {
                             }
                         }
                         Row(Modifier.align(Alignment.TopStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("⛶" to "Во весь\nэкран", "▣" to "Сбросить\nобласть", "☷" to "Настроить\nрамку", "✦" to "Авто\nопределение").forEachIndexed { index, item ->
+                            listOf(Icons.Outlined.Fullscreen to "Во весь\nэкран", Icons.Outlined.CropFree to "Сбросить\nобласть", Icons.Outlined.Tune to "Настроить\nрамку", Icons.Outlined.AutoAwesome to "Авто\nопределение").forEachIndexed { index, item ->
                                 Column(Modifier.width(61.dp).clip(RoundedCornerShape(15.dp)).background(Color(0x992A344B))
                                     .clickable {
                                         when (index) {
@@ -347,7 +362,7 @@ private fun AuriApp() {
                                             2 -> if (!running) running = true
                                         }
                                     }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(item.first, color = Color.White, fontSize = 20.sp)
+                                    Icon(item.first, contentDescription = item.second.replace("\n", " "), tint = Color.White, modifier = Modifier.size(21.dp))
                                     Text(item.second, color = Color.White, fontSize = 10.sp, lineHeight = 12.sp)
                                 }
                             }
@@ -373,7 +388,7 @@ private fun AuriApp() {
                                 .border(if (active) 1.5.dp else 0.5.dp, if (active) Color(0xFF8EB3FF) else Color.White, RoundedCornerShape(17.dp))
                                 .clickable { source = item; running = false }.padding(vertical = 10.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(when (item) { "HDMI" -> "▱"; "Камера" -> "◎"; else -> "⚗" }, fontSize = 22.sp, color = if (active) blue else ink)
+                                Icon(when (item) { "HDMI" -> Icons.Outlined.Hdmi; "Камера" -> Icons.Outlined.CameraAlt; else -> Icons.Outlined.Science }, contentDescription = item, modifier = Modifier.size(24.dp), tint = if (active) blue else ink)
                                 Text(if (item == "Тест OCR") "Тестовый" else item, fontSize = 12.sp, color = if (active) blue else ink)
                             }
                         }
@@ -385,7 +400,7 @@ private fun AuriApp() {
                                 if (source == "Камера" && !cameraGranted) cameraPermission.launch(Manifest.permission.CAMERA) else running = !running
                             }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(62.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF5D91FF), Color(0xFF1758E8)))), contentAlignment = Alignment.Center) {
-                                Text(if (running) "Ⅱ" else "▶", color = Color.White, fontSize = 28.sp)
+                                Icon(if (running) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, contentDescription = if (running) "Пауза" else "Начать", tint = Color.White, modifier = Modifier.size(34.dp))
                             }
                             Spacer(Modifier.width(12.dp))
                             Column {
@@ -396,7 +411,7 @@ private fun AuriApp() {
                         Column(Modifier.width(88.dp).height(102.dp).clip(RoundedCornerShape(23.dp)).background(glass)
                             .border(1.dp, Color.White, RoundedCornerShape(23.dp)).clickable { running = false }.padding(10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Text("■", color = ink, fontSize = 24.sp)
+                            Icon(Icons.Outlined.Stop, contentDescription = "Остановить", tint = ink, modifier = Modifier.size(25.dp))
                             Spacer(Modifier.height(5.dp))
                             Text("Остановить", color = ink, fontSize = 12.sp)
                         }
@@ -437,9 +452,9 @@ private fun AuriApp() {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(glass)
                     .border(1.dp, Color.White, RoundedCornerShape(22.dp)).padding(vertical = 9.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    listOf("⌗" to "Захват", "◖" to "Звук", "◷" to "История", "⚙" to "Настройки").forEachIndexed { index, item ->
+                    listOf(Icons.Outlined.CenterFocusStrong to "Захват", Icons.Outlined.VolumeUp to "Звук", Icons.Outlined.History to "История", Icons.Outlined.Settings to "Настройки").forEachIndexed { index, item ->
                         Column(Modifier.weight(1f).clickable { selectedTab = index }, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(item.first, color = if (selectedTab == index) blue else muted, fontSize = 25.sp)
+                            Icon(item.first, contentDescription = item.second, tint = if (selectedTab == index) blue else muted, modifier = Modifier.size(28.dp))
                             Text(item.second, color = if (selectedTab == index) blue else muted, fontSize = 11.sp)
                         }
                     }
