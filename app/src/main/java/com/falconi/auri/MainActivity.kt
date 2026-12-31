@@ -434,7 +434,7 @@ private fun AuriApp() {
                                         .border(1.dp, Color.White, RoundedCornerShape(18.dp)).padding(14.dp)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Outlined.Visibility, contentDescription = null, tint = blue, modifier = Modifier.size(25.dp))
+                                        Icon(Icons.Outlined.CenterFocusStrong, contentDescription = null, tint = blue, modifier = Modifier.size(25.dp))
                                         Spacer(Modifier.width(10.dp))
                                         Column(Modifier.weight(1f)) {
                                             Text("РАСПОЗНАВАНИЕ ТЕКСТА", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -455,7 +455,7 @@ private fun AuriApp() {
                                         .border(1.dp, Color.White, RoundedCornerShape(18.dp)).padding(14.dp)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Outlined.RecordVoiceOver, contentDescription = null, tint = blue, modifier = Modifier.size(25.dp))
+                                        Icon(Icons.Outlined.VolumeUp, contentDescription = null, tint = blue, modifier = Modifier.size(25.dp))
                                         Spacer(Modifier.width(10.dp))
                                         Column(Modifier.weight(1f)) {
                                             Text("ОЗВУЧИВАНИЕ", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
