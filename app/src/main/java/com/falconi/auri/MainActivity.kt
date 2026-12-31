@@ -192,6 +192,8 @@ private fun AuriApp() {
     var testFrame by remember { mutableStateOf<Bitmap?>(null) }
     var testSpeaker by remember { mutableStateOf("Мужчина") }
     var running by remember { mutableStateOf(false) }
+    var autoSubtitleMode by remember { mutableStateOf(false) }
+    val autoSubtitleArea = SubtitleArea(0.08f, 0.62f, 0.92f, 0.97f)
     var area by remember { mutableStateOf(SubtitleArea(0.06f, 0.68f, 0.94f, 0.94f)) }
     var cameraGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
@@ -391,7 +393,7 @@ private fun AuriApp() {
             try {
                 frame = preview.getBitmap(960, 540)
                 if (frame != null) {
-                    val activeArea = area
+                    val activeArea = if (autoSubtitleMode) autoSubtitleArea else area
                     val left = (activeArea.left * frame.width).toInt().coerceIn(0, frame.width - 1)
                     val top = (activeArea.top * frame.height).toInt().coerceIn(0, frame.height - 1)
                     val right = (activeArea.right * frame.width).toInt().coerceIn(left + 1, frame.width)
@@ -461,7 +463,7 @@ private fun AuriApp() {
                             }
                             "Камера" -> {
                                 if (cameraGranted && running && ocrEngine != null) {
-                                    CameraPreview(Modifier.fillMaxSize(), ocrEngine!!, area, false, ::onRecognized)
+                                    CameraPreview(Modifier.fillMaxSize(), ocrEngine!!, area, false, autoSubtitleMode, ::onRecognized)
                                 } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Text(if (!cameraGranted) "Разреши доступ к камере" else if (ocrEngine == null) "Загружается OCR-модель…" else "Нажми «Начать захват»", color = Color.White)
                                 }
@@ -497,15 +499,22 @@ private fun AuriApp() {
                         }
                         Row(Modifier.align(Alignment.TopStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(Icons.Outlined.Fullscreen to "Во весь\nэкран", Icons.Outlined.CropFree to "Сбросить\nобласть", Icons.Outlined.Tune to "Настроить\nрамку", Icons.Outlined.AutoAwesome to "Авто\nопределение").forEachIndexed { index, item ->
-                                Column(Modifier.width(61.dp).clip(RoundedCornerShape(15.dp)).background(Color(0x992A344B))
-                                    .clickable {
-                                        when (index) {
-                                            1, 3 -> area = SubtitleArea(0.06f, 0.68f, 0.94f, 0.94f)
-                                            2 -> if (!running) running = true
-                                        }
-                                    }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(item.first, contentDescription = item.second.replace("\n", " "), tint = Color.White, modifier = Modifier.size(21.dp))
-                                    Text(item.second, color = Color.White, fontSize = 10.sp, lineHeight = 12.sp)
+                                val autoSelected = index == 3 && autoSubtitleMode
+                                Column(
+                                    Modifier.width(61.dp).clip(RoundedCornerShape(15.dp))
+                                        .background(if (autoSelected) Color(0xFF3978F6).copy(alpha = 0.88f) else Color(0x992A344B))
+                                        .then(if (autoSelected) Modifier.border(1.5.dp, Color(0xFFBBD1FF), RoundedCornerShape(15.dp)) else Modifier)
+                                        .clickable {
+                                            when (index) {
+                                                1 -> { autoSubtitleMode = false; area = SubtitleArea(0.06f, 0.68f, 0.94f, 0.94f) }
+                                                2 -> { autoSubtitleMode = false; if (!running) running = true }
+                                                3 -> { autoSubtitleMode = true; area = autoSubtitleArea }
+                                            }
+                                        }.padding(vertical = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Icon(item.first, contentDescription = item.second.replace("\n", " "), tint = if (autoSelected) Color.White else Color.White.copy(alpha = 0.88f), modifier = Modifier.size(21.dp))
+                                    Text(item.second, color = Color.White, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = if (autoSelected) FontWeight.Bold else FontWeight.Normal)
                                 }
                             }
                         }
@@ -515,7 +524,7 @@ private fun AuriApp() {
                         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(13.dp))
                             .background(Color(0xD91B2030)).border(2.dp, Color(0xFF4387FF), RoundedCornerShape(13.dp))
                             .padding(horizontal = 12.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(recognizedText.takeIf { it.isNotBlank() } ?: "Здесь появятся субтитры", color = Color.White, fontSize = 16.sp, lineHeight = 22.sp, maxLines = 3)
+                            Text(if (autoSubtitleMode) "Автоопределение включено · нижняя зона экрана" else recognizedText.takeIf { it.isNotBlank() } ?: "Здесь появятся субтитры", color = Color.White, fontSize = 16.sp, lineHeight = 22.sp, maxLines = 3)
                         }
                     }
                     Spacer(Modifier.height(12.dp))
