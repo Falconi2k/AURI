@@ -532,17 +532,18 @@ private fun AuriApp() {
                             }
                         }
                         Row(Modifier.align(Alignment.TopStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(Icons.Outlined.Fullscreen to "Во весь\nэкран", Icons.Outlined.CropFree to "Сбросить\nобласть", Icons.Outlined.Tune to "Настроить\nрамку", Icons.Outlined.AutoAwesome to "Авто\nопределение").forEachIndexed { index, item ->
-                                val autoSelected = index == 3 && autoSubtitleMode
+                            listOf(Icons.Outlined.Fullscreen to (if (fullFrameMode) "Область\nэкрана" else "Во весь\nэкран"), Icons.Outlined.CropFree to "Сбросить\nобласть", Icons.Outlined.Tune to (if (areaLocked) "Изменить\nрамку" else "Закрепить\nрамку"), Icons.Outlined.AutoAwesome to "Авто\nопределение").forEachIndexed { index, item ->
+                                val autoSelected = (index == 3 && autoSubtitleMode) || (index == 0 && fullFrameMode) || (index == 2 && areaLocked)
                                 Column(
                                     Modifier.width(61.dp).clip(RoundedCornerShape(15.dp))
                                         .background(if (autoSelected) Color(0xFF3978F6).copy(alpha = 0.88f) else Color(0x992A344B))
                                         .then(if (autoSelected) Modifier.border(1.5.dp, Color(0xFFBBD1FF), RoundedCornerShape(15.dp)) else Modifier)
                                         .clickable {
                                             when (index) {
-                                                1 -> { autoSubtitleMode = false; area = SubtitleArea(0.06f, 0.68f, 0.94f, 0.94f) }
-                                                2 -> { autoSubtitleMode = false; if (!running) running = true }
-                                                3 -> { autoSubtitleMode = true; area = autoSubtitleArea }
+                                                0 -> { fullFrameMode = !fullFrameMode; if (fullFrameMode) autoSubtitleMode = false }
+                                                1 -> { autoSubtitleMode = false; fullFrameMode = false; areaLocked = false; area = SubtitleArea(0.06f, 0.68f, 0.94f, 0.94f) }
+                                                2 -> { areaLocked = !areaLocked; autoSubtitleMode = false; fullFrameMode = false }
+                                                3 -> { autoSubtitleMode = true; fullFrameMode = false; areaLocked = true; area = autoSubtitleArea }
                                             }
                                         }.padding(vertical = 8.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
@@ -552,8 +553,8 @@ private fun AuriApp() {
                                 }
                             }
                         }
-                        if (source in setOf("Камера", "HDMI") && running) {
-                            AreaSelector(area, { area = it }, Modifier.fillMaxSize())
+                        if (source in setOf("Камера", "HDMI") && running && !fullFrameMode && !autoSubtitleMode) {
+                            AreaSelector(area, { area = it; autoSubtitleMode = false }, areaLocked, Modifier.fillMaxSize())
                         }
                         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(13.dp))
                             .background(Color(0xD91B2030)).border(2.dp, Color(0xFF4387FF), RoundedCornerShape(13.dp))
