@@ -719,7 +719,7 @@ private fun AuriApp() {
                     }
                 } else {
                     Column(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(25.dp)).background(glass)
-                        .border(1.dp, Color.White, RoundedCornerShape(25.dp)).padding(18.dp)) {
+                        .border(1.dp, Color.White, RoundedCornerShape(25.dp)).padding(18.dp).verticalScroll(rememberScrollState())) {
                         when (selectedTab) {
                             1 -> {
                                 Text("Звук и обработка текста", color = ink, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
