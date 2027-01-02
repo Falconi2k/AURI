@@ -7,15 +7,19 @@ import java.util.Locale
 
 /**
  * Adapter around Android TextToSpeech.
- * The app can keep using its existing TTS initialization while speech routing is migrated safely.
+ * Keeps the existing Android engine while exposing the shared speech contract.
  */
 class LocalTtsEngine(
     private val engine: TextToSpeech,
     private val voices: () -> List<Voice>,
     private val defaultVoiceName: () -> String,
-    override val isReady: Boolean,
-    override val status: String
+    private val ready: () -> Boolean,
+    private val currentStatus: () -> String,
+    private val onError: (String) -> Unit = {}
 ) : SpeechEngine {
+
+    override val isReady: Boolean get() = ready()
+    override val status: String get() = currentStatus()
 
     override fun speak(request: SpeechRequest) {
         if (!isReady || !request.isValid()) return
@@ -31,28 +35,23 @@ class LocalTtsEngine(
             if (voice != null) {
                 if (engine.setVoice(voice) != TextToSpeech.SUCCESS) {
                     engine.setLanguage(voice.locale)
-                    engine.setVoice(voice)
+                    if (engine.setVoice(voice) != TextToSpeech.SUCCESS) {
+                        onError("Движок не применил выбранный голос")
+                    }
                 }
             } else {
                 engine.setLanguage(Locale("ru", "RU"))
+                onError("У выбранного движка нет доступного русского голоса")
             }
 
             engine.setSpeechRate(request.rate.coerceIn(0.5f, 2.0f))
             engine.setPitch(request.pitch.coerceIn(0.5f, 2.0f))
             val parameters = Bundle().apply {
-                putFloat(
-                    TextToSpeech.Engine.KEY_PARAM_VOLUME,
-                    request.volume.coerceIn(0.1f, 1.0f)
-                )
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, request.volume.coerceIn(0.1f, 1.0f))
             }
-            engine.speak(
-                request.text,
-                TextToSpeech.QUEUE_FLUSH,
-                parameters,
-                request.requestId
-            )
+            engine.speak(request.text, TextToSpeech.QUEUE_FLUSH, parameters, request.requestId)
         } catch (_: Exception) {
-            // Keep speech failures from crashing subtitle capture.
+            onError("Ошибка применения настроек озвучивания")
         }
     }
 
