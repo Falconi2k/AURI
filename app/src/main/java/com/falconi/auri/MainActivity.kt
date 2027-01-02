@@ -869,6 +869,53 @@ private fun AuriApp() {
                                                 cloudStatus = "Вы вышли из аккаунта"
                                             }) { Text("Выйти") }
                                         }
+                                        if (elevenLabsKeyConnected && !elevenLabsKeyEntryExpanded) {
+                                            Text("Личный аккаунт ElevenLabs подключён", color = Color(0xFF16845B), fontSize = 12.sp)
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                OutlinedButton(onClick = { elevenLabsKeyEntryExpanded = true }, modifier = Modifier.weight(1f)) { Text("Сменить ключ") }
+                                                OutlinedButton(onClick = {
+                                                    com.falconi.auri.speech.AuriCloudTts.clearSavedApiKey(context)
+                                                    elevenLabsKeyConnected = false
+                                                    elevenLabsKeyEntryExpanded = true
+                                                    elevenLabsApiKey = ""
+                                                    cloudStatus = "Ключ ElevenLabs отключён"
+                                                }, modifier = Modifier.weight(1f)) { Text("Отключить") }
+                                            }
+                                        } else {
+                                            Text("Создайте аккаунт ElevenLabs, получите API-ключ и вставьте его сюда. Расходоваться будут только ваши кредиты.", color = muted, fontSize = 11.sp)
+                                            TextButton(onClick = {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://elevenlabs.io/app/settings/api-keys")))
+                                            }, modifier = Modifier.fillMaxWidth()) { Text("Открыть ElevenLabs и получить ключ") }
+                                            OutlinedTextField(
+                                                value = elevenLabsApiKey,
+                                                onValueChange = { elevenLabsApiKey = it.trim() },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                label = { Text("Личный API-ключ ElevenLabs") },
+                                                singleLine = true,
+                                                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                                            )
+                                            Text("Ключ хранится зашифрованно на телефоне и не сохраняется на сервере AURI.", color = muted, fontSize = 10.sp)
+                                            Button(
+                                                onClick = {
+                                                    cloudScope.launch {
+                                                        elevenLabsKeyBusy = true
+                                                        cloudStatus = "Проверяем ключ ElevenLabs…"
+                                                        try {
+                                                            val account = com.falconi.auri.speech.AuriCloudTts.validateApiKey(elevenLabsApiKey)
+                                                            com.falconi.auri.speech.AuriCloudTts.saveApiKey(context, elevenLabsApiKey)
+                                                            elevenLabsKeyConnected = true
+                                                            elevenLabsKeyEntryExpanded = false
+                                                            elevenLabsApiKey = ""
+                                                            cloudStatus = if (account.isNotBlank()) "ElevenLabs подключён: $account" else "ElevenLabs подключён"
+                                                        } catch (error: Exception) {
+                                                            cloudStatus = error.message ?: "Не удалось подключить ElevenLabs"
+                                                        } finally { elevenLabsKeyBusy = false }
+                                                    }
+                                                },
+                                                enabled = !elevenLabsKeyBusy && elevenLabsApiKey.length >= 20,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) { Text(if (elevenLabsKeyBusy) "Проверка…" else "Подключить свой ElevenLabs") }
+                                        }
                                         Button(
                                             onClick = { speakText("Проверка нейросетевого голоса AURI. Приятной игры!", "auri_cloud_test", speakerOverride = "male") },
                                             enabled = !cloudBusy,
