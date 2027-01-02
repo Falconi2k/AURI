@@ -2,6 +2,8 @@ package com.falconi.auri
 
 import android.Manifest
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.net.Uri
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -87,6 +89,8 @@ import com.mikimn.droiduvc.compose.*
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
+import java.util.Date
+import java.text.DateFormat
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -101,6 +105,8 @@ class MainActivity : ComponentActivity() {
         setContent { AuriApp() }
     }
 }
+
+private data class AuriLogEntry(val type: String, val title: String, val details: String, val time: Long)
 
 private data class SubtitleArea(val left: Float, val top: Float, val right: Float, val bottom: Float) {
     fun normalized(): SubtitleArea {
@@ -215,6 +221,30 @@ private fun AuriApp() {
     var ocrStatus by remember { mutableStateOf("Подготовка офлайн OCR…") }
     var ocrEngine by remember { mutableStateOf<TessBaseAPI?>(null) }
     var recognizedText by remember { mutableStateOf("Здесь появится распознанный текст") }
+    val logPrefs = remember { context.getSharedPreferences("auri_history", android.content.Context.MODE_PRIVATE) }
+    val logEntries = remember {
+        mutableStateListOf<AuriLogEntry>().apply {
+            try {
+                val saved = org.json.JSONArray(logPrefs.getString("entries", "[]") ?: "[]")
+                for (i in 0 until saved.length()) {
+                    val item = saved.getJSONObject(i)
+                    add(AuriLogEntry(item.optString("type"), item.optString("title"),
+                        item.optString("details"), item.optLong("time")))
+                }
+            } catch (_: Exception) { }
+        }
+    }
+    var historyFilter by remember { mutableStateOf("Озвучка") }
+    fun addLog(type: String, title: String, details: String) {
+        logEntries.add(0, AuriLogEntry(type, title, details, System.currentTimeMillis()))
+        while (logEntries.size > 150) logEntries.removeAt(logEntries.lastIndex)
+        val saved = org.json.JSONArray()
+        logEntries.forEach { entry ->
+            saved.put(org.json.JSONObject().put("type", entry.type).put("title", entry.title)
+                .put("details", entry.details).put("time", entry.time))
+        }
+        logPrefs.edit().putString("entries", saved.toString()).apply()
+    }
     var lastSpoken by remember { mutableStateOf("") }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var selectedTab by remember { mutableStateOf(0) }
@@ -338,6 +368,7 @@ private fun AuriApp() {
     var pendingSpeechCount by remember { mutableIntStateOf(0) }
 
     fun speakText(text: String, utteranceId: String, voiceOverride: String? = null, speakerOverride: String? = null) {
+        addLog("Озвучка", text, if (cloudMode) "ElevenLabs • запрос отправлен" else "Локальный голос • запрос отправлен")
         if (cloudMode) {
             cloudScope.launch {
                 try {
@@ -363,6 +394,7 @@ private fun AuriApp() {
                                 audioFile.delete()
                                 if (cloudPlayer === player) cloudPlayer = null
                                 cloudStatus = "Ошибка воспроизведения аудио"
+                                addLog("Ошибка", "Воспроизведение аудио", "MediaPlayer сообщил об ошибке воспроизведения")
                                 true
                             }
                             prepare()
@@ -373,6 +405,7 @@ private fun AuriApp() {
                 } catch (error: Exception) {
                     withContext(Dispatchers.Main) {
                         cloudStatus = "Ошибка ElevenLabs: ${error.message ?: "нет ответа"} · включён локальный голос"
+                        addLog("Ошибка", "ElevenLabs", "${error.javaClass.simpleName}: ${error.message ?: "нет ответа"}\\nТекст: $text")
                         val engine = tts
                         if (engine != null) {
                             com.falconi.auri.speech.LocalTtsEngine(
@@ -381,7 +414,7 @@ private fun AuriApp() {
                                 defaultVoiceName = { latestVoiceName },
                                 ready = { ttsReady },
                                 currentStatus = { ttsStatus },
-                                onError = { message -> ttsStatus = message }
+                                onError = { message -> ttsStatus = message; addLog("Ошибка", "Локальная озвучка", message) }
                             ).speak(com.falconi.auri.speech.SpeechRequest(
                                 text = text, voiceId = voiceOverride, rate = latestSpeechRate,
                                 pitch = latestSpeechPitch, volume = latestSpeechVolume, requestId = utteranceId
@@ -399,7 +432,7 @@ private fun AuriApp() {
             defaultVoiceName = { latestVoiceName },
             ready = { ttsReady },
             currentStatus = { ttsStatus },
-            onError = { message -> ttsStatus = message }
+            onError = { message -> ttsStatus = message; addLog("Ошибка", "Локальная озвучка", message) }
         )
         localSpeech.speak(
             com.falconi.auri.speech.SpeechRequest(
@@ -1140,23 +1173,41 @@ private fun AuriApp() {
                             }
                             2 -> {
                                 Text("История", color = ink, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Распознанные игровые реплики", color = muted, fontSize = 12.sp)
-                                Spacer(Modifier.height(14.dp))
-                                Column(
-                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                                        .background(Color.White).border(1.dp, Color(0xFFE3EAF4), RoundedCornerShape(20.dp))
-                                        .padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Outlined.History, contentDescription = null, tint = blue, modifier = Modifier.size(22.dp))
-                                        Spacer(Modifier.width(8.dp))
-                                        Text("ПОСЛЕДНЯЯ ФРАЗА", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                    Text(recognizedText, color = ink, fontSize = 16.sp, lineHeight = 23.sp)
-                                }
+                                Text("Озвучка и технические ошибки AURI", color = muted, fontSize = 12.sp)
                                 Spacer(Modifier.height(12.dp))
-                                Text("Новые фразы будут отображаться здесь по мере распознавания.", color = muted, fontSize = 11.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(selected = historyFilter == "Озвучка", onClick = { historyFilter = "Озвучка" }, label = { Text("Озвучка") })
+                                    FilterChip(selected = historyFilter == "Ошибки", onClick = { historyFilter = "Ошибки" }, label = { Text("Ошибки") })
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                val visibleLogs = logEntries.filter { it.type == historyFilter }
+                                if (visibleLogs.isEmpty()) {
+                                    Text(if (historyFilter == "Ошибки") "Ошибок пока нет" else "История озвучки пока пуста",
+                                        color = muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 18.dp))
+                                } else {
+                                    visibleLogs.forEach { entry ->
+                                        Column(
+                                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                                .background(Color.White).border(1.dp, Color(0xFFE3EAF4), RoundedCornerShape(16.dp))
+                                                .padding(13.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(entry.time)),
+                                                color = muted, fontSize = 10.sp)
+                                            Text(entry.title, color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                            Text(entry.details, color = if (entry.type == "Ошибка") Color(0xFFB54747) else muted,
+                                                fontSize = 11.sp, lineHeight = 16.sp)
+                                            if (entry.type == "Ошибка") {
+                                                TextButton(onClick = {
+                                                    val report = "AURI — отчёт об ошибке\\nВремя: ${Date(entry.time)}\\nОшибка: ${entry.title}\\nПодробности: ${entry.details}\\nВерсия приложения:  ${BuildConfig.VERSION_NAME}"
+                                                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                    clipboard.setPrimaryClip(ClipData.newPlainText("Отчёт AURI", report))
+                                                }) { Text("Копировать отчёт") }
+                                            }
+                                        }
+                                        Spacer(Modifier.height(8.dp))
+                                    }
+                                }
                             }
                             else -> {
                                 Text("Аккаунт AURI", color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
