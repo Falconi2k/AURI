@@ -788,6 +788,25 @@ private fun AuriApp() {
                                         .background(Color.White.copy(alpha = 0.88f))
                                         .border(1.dp, Color(0xFFE3EAF4), RoundedCornerShape(18.dp)).padding(14.dp)
                                 ) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                cloudMode = false
+                                                cloudPrefs.edit().putBoolean("enabled", false).apply()
+                                                cloudStatus = "Используется локальная озвучка Android"
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) { Text("Стандартная") }
+                                        Button(
+                                            onClick = {
+                                                cloudMode = true
+                                                cloudPrefs.edit().putBoolean("enabled", true).apply()
+                                                cloudStatus = if (elevenLabsKeyConnected) "Используется ваш аккаунт ElevenLabs" else "Подключите свой API-ключ ElevenLabs"
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) { Text("ElevenLabs") }
+                                    }
+                                    if (!cloudMode) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Outlined.VolumeUp, contentDescription = null, tint = blue, modifier = Modifier.size(25.dp))
                                         Spacer(Modifier.width(10.dp))
@@ -801,29 +820,13 @@ private fun AuriApp() {
                                     Spacer(Modifier.height(6.dp))
                                     Text(ttsStatus, color = muted, fontSize = 11.sp)
                                     Spacer(Modifier.height(12.dp))
+                                    }
                                     Divider(color = Color(0xFFDCE2F2))
                                     Spacer(Modifier.height(12.dp))
+                                    if (cloudMode) {
                                     Text("ELEVENLABS", color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     Text("Нужны интернет, аккаунт AURI и личный API-ключ ElevenLabs.", color = muted, fontSize = 11.sp)
                                     Spacer(Modifier.height(8.dp))
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedButton(
-                                            onClick = {
-                                                cloudMode = false
-                                                cloudPrefs.edit().putBoolean("enabled", false).apply()
-                                                cloudStatus = "Используется локальная озвучка Android"
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        ) { Text("Локальная") }
-                                        Button(
-                                            onClick = {
-                                                cloudMode = true
-                                                cloudPrefs.edit().putBoolean("enabled", true).apply()
-                                                cloudStatus = if (elevenLabsKeyConnected) "Используется ваш аккаунт ElevenLabs" else "Подключите свой API-ключ ElevenLabs"
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        ) { Text("ElevenLabs") }
-                                    }
                                     if (cloudMode) {
                                         if (elevenLabsKeyConnected && !elevenLabsKeyEntryExpanded) {
                                             Text("Личный аккаунт ElevenLabs подключён", color = Color(0xFF16845B), fontSize = 12.sp)
@@ -884,7 +887,9 @@ private fun AuriApp() {
                                         }
                                     }
                                     Text(cloudStatus, color = muted, fontSize = 11.sp)
+                                    }
                                     Spacer(Modifier.height(10.dp))
+                                    if (!cloudMode) {
                                     Button(onClick = { speakText("Проверка озвучки AURI", "auri_test") },
                                         enabled = ttsReady, modifier = Modifier.fillMaxWidth()) { Text("Проверить русский голос") }
                                     Spacer(Modifier.height(14.dp))
@@ -1024,6 +1029,8 @@ private fun AuriApp() {
                                     ) { Text("Прослушать выбранный голос") }
                                     Spacer(Modifier.height(8.dp))
                                     Text("Настройки автоматически сохраняются и применяются к каждой новой игровой фразе, а также к проверке голоса.", color = muted, fontSize = 11.sp)
+                                    }
+
                                     }
                                 }
                             }
