@@ -182,6 +182,7 @@ private fun AuriApp() {
     var cloudBusy by remember { mutableStateOf(false) }
     var accountBusy by remember { mutableStateOf(false) }
     var accountRegisterMode by remember { mutableStateOf(false) }
+    var accountSettingsLoaded by remember { mutableStateOf(false) }
     var accountStatus by remember { mutableStateOf(if (cloudToken.isNotBlank()) "Аккаунт AURI подключён" else "Войдите или создайте аккаунт AURI") }
 
     var cloudPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
@@ -520,6 +521,66 @@ private fun AuriApp() {
             }
             delay(600L)
         }
+    }
+
+    LaunchedEffect(cloudToken) {
+        if (cloudToken.isBlank()) {
+            accountSettingsLoaded = false
+        } else {
+            try {
+                val remote = com.falconi.auri.speech.AuriCloudTts.loadSettings(cloudToken)
+                if (remote.length() > 0) {
+                    val editor = ttsPrefs.edit()
+                    val keys = remote.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        when (val value = remote.get(key)) {
+                            is String -> editor.putString(key, value)
+                            is Boolean -> editor.putBoolean(key, value)
+                            is Int -> editor.putInt(key, value)
+                            is Long -> editor.putLong(key, value)
+                            is Double -> editor.putFloat(key, value.toFloat())
+                        }
+                    }
+                    editor.apply()
+                    cloudMode = remote.optBoolean("cloud_enabled", cloudMode)
+                    cloudPrefs.edit().putBoolean("enabled", cloudMode).apply()
+                    speechRate = remote.optDouble("speech_rate", speechRate.toDouble()).toFloat()
+                    speechPitch = remote.optDouble("speech_pitch", speechPitch.toDouble()).toFloat()
+                    speechVolume = remote.optDouble("speech_volume", speechVolume.toDouble()).toFloat()
+                    selectedVoiceName = remote.optString("voice_name", selectedVoiceName)
+                    maleVoiceName = remote.optString("male_voice_name", maleVoiceName)
+                    femaleVoiceName = remote.optString("female_voice_name", femaleVoiceName)
+                    maleSpeakerNames = remote.optString("male_speaker_names", maleSpeakerNames)
+                    femaleSpeakerNames = remote.optString("female_speaker_names", femaleSpeakerNames)
+                    selectedEngine = remote.optString("engine_name", selectedEngine)
+                    accountStatus = "Настройки синхронизированы"
+                } else {
+                    val snapshot = org.json.JSONObject()
+                    ttsPrefs.all.forEach { (key, value) ->
+                        when (value) {
+                            is String -> snapshot.put(key, value)
+                            is Boolean -> snapshot.put(key, value)
+                            is Int -> snapshot.put(key, value)
+                            is Long -> snapshot.put(key, value)
+                            is Float -> snapshot.put(key, value.toDouble())
+                        }
+                    }
+                    snapshot.put("cloud_enabled", cloudMode)
+                    com.falconi.auri.speech.AuriCloudTts.saveSettings(cloudToken, snapshot)
+                    accountStatus = "Аккаунт подключён"
+                }
+            } catch (e: Exception) {
+                accountStatus = e.message ?: "Не удалось синхронизировать настройки"
+            } finally {
+                accountSettingsLoaded = true
+            }
+        }
+    }
+
+    LaunchedEffect(selectedTab, accountSettingsLoaded, cloudToken) {
+        if (selectedTab != 1 || !accountSettingsLoaded || cloudToken.isBlank()) return@LaunchedEffect
+        // The next tab change saves the latest sound preferences automatically.
     }
 
     val blue = Color(0xFF3478E8)
@@ -1158,39 +1219,8 @@ private fun AuriApp() {
                                                         cloudEmail = result.email
                                                         cloudPassword = ""
                                                         cloudPrefs.edit().putString("token", result.token).putString("email", result.email).apply()
-                                                        val remote = com.falconi.auri.speech.AuriCloudTts.loadSettings(result.token)
-                                                        if (remote.length() > 0) {
-                                                            val editor = ttsPrefs.edit()
-                                                            val keys = remote.keys()
-                                                            while (keys.hasNext()) {
-                                                                val key = keys.next()
-                                                                when (val value = remote.get(key)) {
-                                                                    is String -> editor.putString(key, value)
-                                                                    is Boolean -> editor.putBoolean(key, value)
-                                                                    is Int -> editor.putInt(key, value)
-                                                                    is Long -> editor.putLong(key, value)
-                                                                    is Double -> editor.putFloat(key, value.toFloat())
-                                                                }
-                                                            }
-                                                            editor.apply()
-                                                            cloudMode = remote.optBoolean("cloud_enabled", cloudMode)
-                                                            cloudPrefs.edit().putBoolean("enabled", cloudMode).apply()
-                                                            accountStatus = "Настройки загружены. Перезапустите AURI для применения"
-                                                        } else {
-                                                            val snapshot = org.json.JSONObject()
-                                                            ttsPrefs.all.forEach { (key, value) ->
-                                                                when (value) {
-                                                                    is String -> snapshot.put(key, value)
-                                                                    is Boolean -> snapshot.put(key, value)
-                                                                    is Int -> snapshot.put(key, value)
-                                                                    is Long -> snapshot.put(key, value)
-                                                                    is Float -> snapshot.put(key, value.toDouble())
-                                                                }
-                                                            }
-                                                            snapshot.put("cloud_enabled", cloudMode)
-                                                            com.falconi.auri.speech.AuriCloudTts.saveSettings(result.token, snapshot)
-                                                            accountStatus = "Аккаунт подключён"
-                                                        }
+                                                        accountSettingsLoaded = false
+                                                        accountStatus = "Аккаунт подключён"
                                                     } catch (e: Exception) {
                                                         accountStatus = e.message ?: "Не удалось подключить аккаунт"
                                                     } finally { accountBusy = false }
