@@ -1,6 +1,8 @@
 package com.falconi.auri
 
 import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -170,6 +172,10 @@ private fun AuriApp() {
     var cloudToken by remember { mutableStateOf(cloudPrefs.getString("token", "") ?: "") }
     var cloudEmail by remember { mutableStateOf(cloudPrefs.getString("email", "") ?: "") }
     var cloudPassword by remember { mutableStateOf("") }
+    var elevenLabsApiKey by remember { mutableStateOf("") }
+    var elevenLabsKeyConnected by remember { mutableStateOf(com.falconi.auri.speech.AuriCloudTts.hasSavedApiKey(context)) }
+    var elevenLabsKeyBusy by remember { mutableStateOf(false) }
+    var elevenLabsKeyEntryExpanded by remember { mutableStateOf(!elevenLabsKeyConnected) }
     var cloudMode by remember { mutableStateOf(cloudPrefs.getBoolean("enabled", false)) }
     var cloudStatus by remember { mutableStateOf(if (cloudToken.isBlank()) "Войдите или создайте аккаунт AURI" else "Аккаунт AURI подключён") }
     var cloudBusy by remember { mutableStateOf(false) }
@@ -328,8 +334,10 @@ private fun AuriApp() {
         if (cloudMode && cloudToken.isNotBlank()) {
             cloudScope.launch {
                 try {
+                    val userApiKey = com.falconi.auri.speech.AuriCloudTts.getSavedApiKey(context)
+                        ?: throw IllegalStateException("Сначала подключите свой ключ ElevenLabs")
                     val bytes = com.falconi.auri.speech.AuriCloudTts.synthesize(
-                        cloudToken, text, speakerOverride ?: "male"
+                        userApiKey, text, speakerOverride ?: "male"
                     )
                     val audioFile = withContext(Dispatchers.IO) {
                         File(context.cacheDir, "auri_cloud_audio.mp3").apply { writeBytes(bytes) }
@@ -769,7 +777,7 @@ private fun AuriApp() {
                                     Divider(color = Color(0xFFDCE2F2))
                                     Spacer(Modifier.height(12.dp))
                                     Text("ELEVENLABS", color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("Более естественные нейросетевые голоса. Нужны интернет и аккаунт AURI.", color = muted, fontSize = 11.sp)
+                                    Text("Нужны интернет, аккаунт AURI и личный API-ключ ElevenLabs.", color = muted, fontSize = 11.sp)
                                     Spacer(Modifier.height(8.dp))
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         OutlinedButton(
@@ -818,7 +826,7 @@ private fun AuriApp() {
                                                             cloudEmail = result.email
                                                             cloudPrefs.edit().putString("token", result.token).putString("email", result.email).apply()
                                                             cloudPassword = ""
-                                                            cloudStatus = "Вход выполнен · лимит ${result.monthlyLimitChars} символов в месяц"
+                                                            cloudStatus = "Вход выполнен · подключите свой ElevenLabs"
                                                         } catch (error: Exception) {
                                                             cloudStatus = error.message ?: "Не удалось войти"
                                                         } finally { cloudBusy = false }
@@ -839,7 +847,7 @@ private fun AuriApp() {
                                                             cloudEmail = result.email
                                                             cloudPrefs.edit().putString("token", result.token).putString("email", result.email).apply()
                                                             cloudPassword = ""
-                                                            cloudStatus = "Аккаунт создан · лимит ${result.monthlyLimitChars} символов в месяц"
+                                                            cloudStatus = "Аккаунт создан · подключите свой ElevenLabs"
                                                         } catch (error: Exception) {
                                                             cloudStatus = error.message ?: "Не удалось создать аккаунт"
                                                         } finally { cloudBusy = false }
