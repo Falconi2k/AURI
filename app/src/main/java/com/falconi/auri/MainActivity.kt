@@ -1290,7 +1290,7 @@ private fun AuriApp() {
                                             value = cloudPassword,
                                             onValueChange = { cloudPassword = it },
                                             modifier = Modifier.fillMaxWidth(),
-                                            label = { Text("Пароль (от 10 символов)") },
+                                            label = { Text("Пароль (от 8 символов)") },
                                             singleLine = true,
                                             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
                                         )
@@ -1312,7 +1312,7 @@ private fun AuriApp() {
                                                     } finally { accountBusy = false }
                                                 }
                                             },
-                                            enabled = !accountBusy && cloudEmail.contains("@") && cloudPassword.length >= 10,
+                                            enabled = !accountBusy && cloudEmail.contains("@") && cloudPassword.length >= 8,
                                             modifier = Modifier.fillMaxWidth()
                                         ) { Text(if (accountBusy) "Подключение…" else if (accountRegisterMode) "Создать аккаунт" else "Войти") }
                                         Text(accountStatus, color = muted, fontSize = 11.sp)
