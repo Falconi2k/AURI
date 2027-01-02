@@ -16,7 +16,6 @@ import android.util.Size
 import android.view.TextureView
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
-import android.os.Bundle as AndroidBundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -315,37 +314,24 @@ private fun AuriApp() {
 
     fun speakText(text: String, utteranceId: String, voiceOverride: String? = null) {
         val engine = tts ?: return
-        if (!ttsReady) return
-        // Apply the selected voice and all sound controls to every real/test utterance.
-        try {
-            // A character-specific voice is used only if it belongs to the active TTS engine.
-            // Otherwise fall back to the selected main Russian voice, then to an available Russian voice.
-            val requestedName = voiceOverride?.takeIf { name -> latestVoices.any { it.name == name } }
-                ?: latestVoiceName.takeIf { name -> latestVoices.any { it.name == name } }
-            val chosenVoice = latestVoices.firstOrNull { it.name == requestedName }
-                ?: latestVoices.firstOrNull { it.locale.language.equals("ru", ignoreCase = true) }
-            if (chosenVoice != null) {
-                val voiceResult = engine.setVoice(chosenVoice)
-                if (voiceResult != TextToSpeech.SUCCESS) {
-                    // Some engines need the locale re-applied before accepting a concrete voice.
-                    engine.setLanguage(chosenVoice.locale)
-                    val retry = engine.setVoice(chosenVoice)
-                    if (retry != TextToSpeech.SUCCESS) {
-                        ttsStatus = "Движок не применил голос «${chosenVoice.name}»"
-                    }
-                }
-            } else {
-                ttsStatus = "У выбранного движка нет доступного русского голоса"
-            }
-            engine.setSpeechRate(latestSpeechRate.coerceIn(0.5f, 2.0f))
-            engine.setPitch(latestSpeechPitch.coerceIn(0.5f, 2.0f))
-            val params = AndroidBundle().apply {
-                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, latestSpeechVolume.coerceIn(0.1f, 1.0f))
-            }
-            engine.speak(text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
-        } catch (_: Exception) {
-            ttsStatus = "Ошибка применения настроек озвучивания"
-        }
+        val localSpeech = com.falconi.auri.speech.LocalTtsEngine(
+            engine = engine,
+            voices = { latestVoices },
+            defaultVoiceName = { latestVoiceName },
+            ready = { ttsReady },
+            currentStatus = { ttsStatus },
+            onError = { message -> ttsStatus = message }
+        )
+        localSpeech.speak(
+            com.falconi.auri.speech.SpeechRequest(
+                text = text,
+                voiceId = voiceOverride,
+                rate = latestSpeechRate,
+                pitch = latestSpeechPitch,
+                volume = latestSpeechVolume,
+                requestId = utteranceId
+            )
+        )
     }
 
     fun onRecognized(text: String) {
