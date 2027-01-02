@@ -12,6 +12,7 @@ import android.graphics.Matrix
 import android.graphics.Rect as AndroidRect
 import android.graphics.YuvImage
 import android.os.Bundle
+import android.media.MediaPlayer
 import android.util.Size
 import android.view.TextureView
 import android.speech.tts.TextToSpeech
@@ -90,6 +91,7 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -163,6 +165,15 @@ private fun cleanOcrText(raw: String): String {
 @Composable
 private fun AuriApp() {
     val context = LocalContext.current
+    val cloudScope = rememberCoroutineScope()
+    val cloudPrefs = remember { context.getSharedPreferences("auri_cloud", android.content.Context.MODE_PRIVATE) }
+    var cloudToken by remember { mutableStateOf(cloudPrefs.getString("token", "") ?: "") }
+    var cloudEmail by remember { mutableStateOf(cloudPrefs.getString("email", "") ?: "") }
+    var cloudPassword by remember { mutableStateOf("") }
+    var cloudMode by remember { mutableStateOf(cloudPrefs.getBoolean("enabled", false)) }
+    var cloudStatus by remember { mutableStateOf(if (cloudToken.isBlank()) "Войдите или создайте аккаунт AURI" else "Аккаунт AURI подключён") }
+    var cloudBusy by remember { mutableStateOf(false) }
+    var cloudPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var ttsReady by remember { mutableStateOf(false) }
     var ttsStatus by remember { mutableStateOf("Запуск системной озвучки…") }
     val ttsPrefs = remember { context.getSharedPreferences("auri_tts", android.content.Context.MODE_PRIVATE) }
@@ -312,7 +323,59 @@ private fun AuriApp() {
     var pendingSpeechText by remember { mutableStateOf("") }
     var pendingSpeechCount by remember { mutableIntStateOf(0) }
 
-    fun speakText(text: String, utteranceId: String, voiceOverride: String? = null) {
+    fun speakText(text: String, utteranceId: String, voiceOverride: String? = null, speakerOverride: String? = null) {
+        if (cloudMode && cloudToken.isNotBlank()) {
+            cloudScope.launch {
+                try {
+                    val bytes = com.falconi.auri.speech.AuriCloudTts.synthesize(
+                        cloudToken, text, speakerOverride ?: "male"
+                    )
+                    val audioFile = withContext(Dispatchers.IO) {
+                        File(context.cacheDir, "auri_cloud_audio.mp3").apply { writeBytes(bytes) }
+                    }
+                    withContext(Dispatchers.Main) {
+                        cloudPlayer?.release()
+                        cloudPlayer = MediaPlayer().apply {
+                            setDataSource(audioFile.absolutePath)
+                            setOnCompletionListener { player ->
+                                player.release()
+                                audioFile.delete()
+                                if (cloudPlayer === player) cloudPlayer = null
+                            }
+                            setOnErrorListener { player, _, _ ->
+                                player.release()
+                                audioFile.delete()
+                                if (cloudPlayer === player) cloudPlayer = null
+                                cloudStatus = "Ошибка воспроизведения аудио"
+                                true
+                            }
+                            prepare()
+                            start()
+                        }
+                        cloudStatus = "Нейросетевая озвучка работает"
+                    }
+                } catch (error: Exception) {
+                    withContext(Dispatchers.Main) {
+                        cloudStatus = "Ошибка ElevenLabs: ${error.message ?: "нет ответа"} · включён локальный голос"
+                        val engine = tts
+                        if (engine != null) {
+                            com.falconi.auri.speech.LocalTtsEngine(
+                                engine = engine,
+                                voices = { latestVoices },
+                                defaultVoiceName = { latestVoiceName },
+                                ready = { ttsReady },
+                                currentStatus = { ttsStatus },
+                                onError = { message -> ttsStatus = message }
+                            ).speak(com.falconi.auri.speech.SpeechRequest(
+                                text = text, voiceId = voiceOverride, rate = latestSpeechRate,
+                                pitch = latestSpeechPitch, volume = latestSpeechVolume, requestId = utteranceId
+                            ))
+                        }
+                    }
+                }
+            }
+            return
+        }
         val engine = tts ?: return
         val localSpeech = com.falconi.auri.speech.LocalTtsEngine(
             engine = engine,
@@ -362,7 +425,7 @@ private fun AuriApp() {
                     "female" -> latestFemaleVoiceName
                     else -> latestVoiceName
                 }.takeIf { it.isNotBlank() }
-                speakText(clean, "auri_subtitle", voiceForSpeaker)
+                speakText(clean, "auri_subtitle", voiceForSpeaker, parsed.speaker)
             }
         }
     }
@@ -701,7 +764,110 @@ private fun AuriApp() {
                                     Text("Произносит распознанные субтитры выбранным системным голосом.", color = ink, fontSize = 12.sp)
                                     Spacer(Modifier.height(6.dp))
                                     Text(ttsStatus, color = muted, fontSize = 11.sp)
+                                    Spacer(Modifier.height(12.dp))
+                                    Divider(color = Color(0xFFDCE2F2))
+                                    Spacer(Modifier.height(12.dp))
+                                    Text("НЕЙРОСЕТЕВАЯ ОЗВУЧКА AURI", color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Голоса ElevenLabs: мужской и женский. Для работы нужен аккаунт AURI и интернет.", color = muted, fontSize = 11.sp)
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                cloudMode = false
+                                                cloudPrefs.edit().putBoolean("enabled", false).apply()
+                                                cloudStatus = "Используется локальная озвучка Android"
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) { Text("Локальная") }
+                                        Button(
+                                            onClick = {
+                                                cloudMode = true
+                                                cloudPrefs.edit().putBoolean("enabled", true).apply()
+                                                cloudStatus = if (cloudToken.isBlank()) "Сначала войдите в аккаунт AURI" else "Используется ElevenLabs"
+                                            },
+                                            enabled = cloudToken.isNotBlank(),
+                                            modifier = Modifier.weight(1f)
+                                        ) { Text("ElevenLabs") }
+                                    }
+                                    if (cloudToken.isBlank()) {
+                                        OutlinedTextField(
+                                            value = cloudEmail,
+                                            onValueChange = { cloudEmail = it },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            label = { Text("Электронная почта") },
+                                            singleLine = true
+                                        )
+                                        OutlinedTextField(
+                                            value = cloudPassword,
+                                            onValueChange = { cloudPassword = it },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            label = { Text("Пароль (от 10 символов)") },
+                                            singleLine = true,
+                                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                                        )
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    cloudScope.launch {
+                                                        cloudBusy = true
+                                                        cloudStatus = "Вход в аккаунт…"
+                                                        try {
+                                                            val result = com.falconi.auri.speech.AuriCloudTts.authenticate(cloudEmail, cloudPassword, false)
+                                                            cloudToken = result.token
+                                                            cloudEmail = result.email
+                                                            cloudPrefs.edit().putString("token", result.token).putString("email", result.email).apply()
+                                                            cloudPassword = ""
+                                                            cloudStatus = "Вход выполнен · лимит ${result.monthlyLimitChars} символов в месяц"
+                                                        } catch (error: Exception) {
+                                                            cloudStatus = error.message ?: "Не удалось войти"
+                                                        } finally { cloudBusy = false }
+                                                    }
+                                                },
+                                                enabled = !cloudBusy && cloudEmail.isNotBlank() && cloudPassword.length >= 10,
+                                                modifier = Modifier.weight(1f)
+                                            ) { Text("Войти") }
+                                            Button(
+                                                onClick = {
+                                                    cloudScope.launch {
+                                                        cloudBusy = true
+                                                        cloudStatus = "Создание аккаунта…"
+                                                        try {
+                                                            val result = com.falconi.auri.speech.AuriCloudTts.authenticate(cloudEmail, cloudPassword, true)
+                                                            cloudToken = result.token
+                                                            cloudEmail = result.email
+                                                            cloudPrefs.edit().putString("token", result.token).putString("email", result.email).apply()
+                                                            cloudPassword = ""
+                                                            cloudStatus = "Аккаунт создан · лимит ${result.monthlyLimitChars} символов в месяц"
+                                                        } catch (error: Exception) {
+                                                            cloudStatus = error.message ?: "Не удалось создать аккаунт"
+                                                        } finally { cloudBusy = false }
+                                                    }
+                                                },
+                                                enabled = !cloudBusy && cloudEmail.isNotBlank() && cloudPassword.length >= 10,
+                                                modifier = Modifier.weight(1f)
+                                            ) { Text("Регистрация") }
+                                        }
+                                    } else {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(cloudEmail, color = ink, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                            TextButton(onClick = {
+                                                cloudPlayer?.release()
+                                                cloudPlayer = null
+                                                cloudToken = ""
+                                                cloudMode = false
+                                                cloudPrefs.edit().remove("token").putBoolean("enabled", false).apply()
+                                                cloudStatus = "Вы вышли из аккаунта"
+                                            }) { Text("Выйти") }
+                                        }
+                                        Button(
+                                            onClick = { speakText("Проверка нейросетевого голоса AURI. Приятной игры!", "auri_cloud_test", speakerOverride = "male") },
+                                            enabled = !cloudBusy,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text("Проверить голос ElevenLabs") }
+                                    }
+                                    Text(cloudStatus, color = muted, fontSize = 11.sp)
                                     Spacer(Modifier.height(10.dp))
+                                    Button(onClick = { speakText("Проверка озвучки AURI", "auri_test") },
                                     Button(onClick = { speakText("Проверка озвучки AURI", "auri_test") },
                                         enabled = ttsReady, modifier = Modifier.fillMaxWidth()) { Text("Проверить русский голос") }
                                     Spacer(Modifier.height(14.dp))
