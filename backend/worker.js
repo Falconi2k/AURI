@@ -95,48 +95,6 @@ export default {
         period, characters: usage?.characters || 0, requests: usage?.requests || 0, monthlyLimitChars: u.monthly_limit_chars
       }});
     }
-    if (request.method === "POST" && path === "/v1/tts") {
-      const u = await currentUser(request, env);
-      if (!u) return json({ error: "Authentication required" }, 401);
-      if (!env.ELEVENLABS_API_KEY || (!env.ELEVENLABS_MALE_VOICE_ID && !env.ELEVENLABS_VOICE_ID)) return json({ error: "Neural voice is not configured yet" }, 503);
-      let b;
-      try { b = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
-      const text = typeof b.text === "string" ? b.text.trim() : "";
-      if (!text) return json({ error: "Text is required" }, 400);
-      if (text.length > 500) return json({ error: "Maximum 500 characters" }, 413);
-      const speaker = b.speaker === "female" ? "female" : "male";
-      const voiceId = speaker === "female"
-        ? (env.ELEVENLABS_FEMALE_VOICE_ID || env.ELEVENLABS_MALE_VOICE_ID || env.ELEVENLABS_VOICE_ID)
-        : (env.ELEVENLABS_MALE_VOICE_ID || env.ELEVENLABS_VOICE_ID);
-      if (!voiceId) return json({ error: "Requested neural voice is not configured" }, 503);
-      const period = new Date().toISOString().slice(0, 7);
-      const reservation = await env.DB.prepare(
-        "INSERT INTO usage_monthly (user_id,period,characters,requests) SELECT ?,?,?,1 WHERE ? <= (SELECT monthly_limit_chars FROM users WHERE id=?) ON CONFLICT(user_id,period) DO UPDATE SET characters=characters+excluded.characters,requests=requests+1 WHERE characters+excluded.characters <= (SELECT monthly_limit_chars FROM users WHERE id=?) RETURNING characters"
-      ).bind(u.id, period, text.length, text.length, u.id, u.id).first();
-      if (!reservation) return json({ error: "Monthly character limit reached", code: "QUOTA_EXCEEDED" }, 429);
-      try {
-        const model = env.ELEVENLABS_MODEL_ID || "eleven_v4";
-        const upstream = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(voiceId) + "/stream?output_format=mp3_44100_128&optimize_streaming_latency=2", {
-          method: "POST",
-          headers: { "xi-api-key": env.ELEVENLABS_API_KEY, "Content-Type": "application/json", "Accept": "audio/mpeg" },
-          body: JSON.stringify({ text, model_id: model, voice_settings: { stability: 0.45, similarity_boost: 0.8, style: 0.15, use_speaker_boost: true } }),
-          signal: AbortSignal.timeout(30000)
-        });
-        if (!upstream.ok) {
-          console.error("ElevenLabs upstream error", upstream.status, (await upstream.text()).slice(0, 250));
-          await env.DB.prepare("UPDATE usage_monthly SET characters=MAX(0,characters-?),requests=MAX(0,requests-1) WHERE user_id=? AND period=?").bind(text.length, u.id, period).run();
-          return json({ error: "Neural speech provider error", providerStatus: upstream.status }, upstream.status >= 500 ? 502 : upstream.status);
-        }
-        return new Response(upstream.body, { status: 200, headers: {
-          ...CORS, "Content-Type": upstream.headers.get("Content-Type") || "audio/mpeg",
-          "Cache-Control": "no-store", "X-AURI-Characters": String(text.length)
-        }});
-      } catch (e) {
-        await env.DB.prepare("UPDATE usage_monthly SET characters=MAX(0,characters-?),requests=MAX(0,requests-1) WHERE user_id=? AND period=?").bind(text.length, u.id, period).run();
-        console.error("ElevenLabs request failed", e?.name || "Error");
-        return json({ error: "Neural speech request failed" }, 502);
-      }
-    }
     return json({ error: "Not found" }, 404);
   }
 };
