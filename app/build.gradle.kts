@@ -7,6 +7,9 @@ plugins {
 android {
     namespace = "com.falconi.auri"
     compileSdk = 35
+    buildFeatures {
+        buildConfig = true
+    }
 
     defaultConfig {
         applicationId = "com.falconi.auri"
