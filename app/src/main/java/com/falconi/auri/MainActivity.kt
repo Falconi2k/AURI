@@ -183,6 +183,7 @@ private fun AuriApp() {
     var accountBusy by remember { mutableStateOf(false) }
     var accountRegisterMode by remember { mutableStateOf(false) }
     var accountSettingsLoaded by remember { mutableStateOf(false) }
+    var previousTab by remember { mutableIntStateOf(0) }
     var accountStatus by remember { mutableStateOf(if (cloudToken.isNotBlank()) "Аккаунт AURI подключён" else "Войдите или создайте аккаунт AURI") }
 
     var cloudPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
@@ -579,8 +580,26 @@ private fun AuriApp() {
     }
 
     LaunchedEffect(selectedTab, accountSettingsLoaded, cloudToken) {
-        if (selectedTab != 1 || !accountSettingsLoaded || cloudToken.isBlank()) return@LaunchedEffect
-        // The next tab change saves the latest sound preferences automatically.
+        if (previousTab == 1 && selectedTab != 1 && accountSettingsLoaded && cloudToken.isNotBlank()) {
+            try {
+                val snapshot = org.json.JSONObject()
+                ttsPrefs.all.forEach { (key, value) ->
+                    when (value) {
+                        is String -> snapshot.put(key, value)
+                        is Boolean -> snapshot.put(key, value)
+                        is Int -> snapshot.put(key, value)
+                        is Long -> snapshot.put(key, value)
+                        is Float -> snapshot.put(key, value.toDouble())
+                    }
+                }
+                snapshot.put("cloud_enabled", cloudMode)
+                com.falconi.auri.speech.AuriCloudTts.saveSettings(cloudToken, snapshot)
+                accountStatus = "Настройки сохранены"
+            } catch (e: Exception) {
+                accountStatus = e.message ?: "Не удалось сохранить настройки"
+            }
+        }
+        previousTab = selectedTab
     }
 
     val blue = Color(0xFF3478E8)
