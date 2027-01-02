@@ -205,6 +205,7 @@ private fun AuriApp() {
     var lastSpoken by remember { mutableStateOf("") }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var selectedTab by remember { mutableStateOf(0) }
+    var advancedAudioSettingsExpanded by remember { mutableStateOf(false) }
     var source by remember { mutableStateOf("Тест OCR") }
     val usbDevices by rememberUvcDevices()
     var selectedUsbDeviceId by remember { mutableStateOf<String?>(null) }
@@ -722,9 +723,9 @@ private fun AuriApp() {
                         .border(1.dp, Color.White, RoundedCornerShape(25.dp)).padding(18.dp).verticalScroll(rememberScrollState())) {
                         when (selectedTab) {
                             1 -> {
-                                Text("Звук и обработка текста", color = ink, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Настройка озвучки", color = ink, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                                 Spacer(Modifier.height(6.dp))
-                                Text("Два независимых движка отвечают за работу AURI", color = muted, fontSize = 12.sp)
+                                Text("Сначала выберите, каким голосом озвучивать игровые субтитры", color = muted, fontSize = 12.sp)
                                 Spacer(Modifier.height(16.dp))
                                 Column(
                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
@@ -735,8 +736,8 @@ private fun AuriApp() {
                                         Icon(Icons.Outlined.CenterFocusStrong, contentDescription = null, tint = blue, modifier = Modifier.size(25.dp))
                                         Spacer(Modifier.width(10.dp))
                                         Column(Modifier.weight(1f)) {
-                                            Text("РАСПОЗНАВАНИЕ ТЕКСТА", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                            Text("Tesseract OCR", color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("РАСПОЗНАВАНИЕ СУБТИТРОВ", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text("Распознавание текста", color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                     Spacer(Modifier.height(7.dp))
@@ -756,8 +757,8 @@ private fun AuriApp() {
                                         Icon(Icons.Outlined.VolumeUp, contentDescription = null, tint = blue, modifier = Modifier.size(25.dp))
                                         Spacer(Modifier.width(10.dp))
                                         Column(Modifier.weight(1f)) {
-                                            Text("ОЗВУЧИВАНИЕ", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                            Text("Android Text-to-Speech", color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("ЛОКАЛЬНАЯ ОЗВУЧКА", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text("Голос телефона", color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                     Spacer(Modifier.height(7.dp))
@@ -767,8 +768,8 @@ private fun AuriApp() {
                                     Spacer(Modifier.height(12.dp))
                                     Divider(color = Color(0xFFDCE2F2))
                                     Spacer(Modifier.height(12.dp))
-                                    Text("НЕЙРОСЕТЕВАЯ ОЗВУЧКА AURI", color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("Голоса ElevenLabs: мужской и женский. Для работы нужен аккаунт AURI и интернет.", color = muted, fontSize = 11.sp)
+                                    Text("ELEVENLABS", color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Более естественные нейросетевые голоса. Нужны интернет и аккаунт AURI.", color = muted, fontSize = 11.sp)
                                     Spacer(Modifier.height(8.dp))
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         OutlinedButton(
@@ -872,6 +873,8 @@ private fun AuriApp() {
                                     Spacer(Modifier.height(14.dp))
                                     Divider(color = Color(0xFFDCE2F2))
                                     Spacer(Modifier.height(14.dp))
+                                    TextButton(onClick = { advancedAudioSettingsExpanded = !advancedAudioSettingsExpanded }, modifier = Modifier.fillMaxWidth()) { Text(if (advancedAudioSettingsExpanded) "Скрыть дополнительные настройки" else "Настроить голоса и персонажей") }
+                                    if (advancedAudioSettingsExpanded) {
                                     Text("ГОЛОСА ПЕРСОНАЖЕЙ", color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     Text("Добавь имена так, как они отображаются в начале субтитров. Можно несколько — через запятую.", color = muted, fontSize = 11.sp)
                                     Spacer(Modifier.height(8.dp))
@@ -1004,6 +1007,7 @@ private fun AuriApp() {
                                     ) { Text("Прослушать выбранный голос") }
                                     Spacer(Modifier.height(8.dp))
                                     Text("Настройки автоматически сохраняются и применяются к каждой новой игровой фразе, а также к проверке голоса.", color = muted, fontSize = 11.sp)
+                                    }
                                 }
                             }
                             2 -> {
