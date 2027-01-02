@@ -857,7 +857,7 @@ private fun AuriApp() {
                                                 modifier = Modifier.weight(1f)
                                             ) { Text("Регистрация") }
                                         }
-                                    } else {
+                                    } else if (cloudMode && cloudToken.isNotBlank()) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(cloudEmail, color = ink, fontSize = 12.sp, modifier = Modifier.weight(1f))
                                             TextButton(onClick = {
