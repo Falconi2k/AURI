@@ -865,6 +865,10 @@ private fun AuriApp() {
                                                 cloudPlayer = null
                                                 cloudToken = ""
                                                 cloudMode = false
+                                                com.falconi.auri.speech.AuriCloudTts.clearSavedApiKey(context)
+                                                elevenLabsKeyConnected = false
+                                                elevenLabsApiKey = ""
+                                                elevenLabsKeyEntryExpanded = true
                                                 cloudPrefs.edit().remove("token").putBoolean("enabled", false).apply()
                                                 cloudStatus = "Вы вышли из аккаунта"
                                             }) { Text("Выйти") }
@@ -882,7 +886,7 @@ private fun AuriApp() {
                                                 }, modifier = Modifier.weight(1f)) { Text("Отключить") }
                                             }
                                         } else {
-                                            Text("Создайте аккаунт ElevenLabs, получите API-ключ и вставьте его сюда. Расходоваться будут только ваши кредиты.", color = muted, fontSize = 11.sp)
+                                            Text("Создайте аккаунт ElevenLabs, получите API-ключ и вставьте его сюда. При создании ключа разрешите Text to Speech и User. Расходоваться будут только ваши кредиты.", color = muted, fontSize = 11.sp)
                                             TextButton(onClick = {
                                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://elevenlabs.io/app/settings/api-keys")))
                                             }, modifier = Modifier.fillMaxWidth()) { Text("Открыть ElevenLabs и получить ключ") }
@@ -916,11 +920,13 @@ private fun AuriApp() {
                                                 modifier = Modifier.fillMaxWidth()
                                             ) { Text(if (elevenLabsKeyBusy) "Проверка…" else "Подключить свой ElevenLabs") }
                                         }
-                                        Button(
-                                            onClick = { speakText("Проверка нейросетевого голоса AURI. Приятной игры!", "auri_cloud_test", speakerOverride = "male") },
-                                            enabled = !cloudBusy,
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) { Text("Проверить голос ElevenLabs") }
+                                        if (elevenLabsKeyConnected) {
+                                            Button(
+                                                onClick = { speakText("Проверка нейросетевого голоса AURI. Приятной игры!", "auri_cloud_test", speakerOverride = "male") },
+                                                enabled = !cloudBusy,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) { Text("Проверить голос ElevenLabs") }
+                                        }
                                     }
                                     Text(cloudStatus, color = muted, fontSize = 11.sp)
                                     Spacer(Modifier.height(10.dp))
