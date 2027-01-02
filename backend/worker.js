@@ -76,7 +76,7 @@ export default {
       } catch (error) {
         const message = String(error?.stack || error?.message || error);
         console.error("AURI authentication failure:", message);
-        return json({ error: "Authentication service error. Please try again later." }, 500);
+        return json({ error: "Server error: " + String(error?.message || error).slice(0, 180) }, 500);
       }
     }
     if (request.method === "GET" && path === "/v1/settings") {
