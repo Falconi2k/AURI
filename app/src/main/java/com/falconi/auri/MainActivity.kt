@@ -465,7 +465,7 @@ private fun AuriApp() {
             }
             // Display and speak only after the same plausible subtitle is seen twice.
             if (pendingSpeechCount >= 2) recognizedText = clean
-            if (ttsReady && clean != lastSpoken && pendingSpeechCount >= 2) {
+            if ((ttsReady || (cloudMode && elevenLabsKeyConnected)) && clean != lastSpoken && pendingSpeechCount >= 2) {
                 lastSpoken = clean
                 pendingSpeechText = ""
                 pendingSpeechCount = 0
@@ -507,7 +507,13 @@ private fun AuriApp() {
                         }
                     }.orEmpty()
                 }
-                onRecognized(recognized)
+                if (recognized.isNotBlank()) {
+                    onRecognized(recognized)
+                    onRecognized(recognized)
+                } else {
+                    recognizedText = "Тест OCR: текст не распознан"
+                    addLog("Ошибка", "Тест OCR", "Демо-субтитр не распознан Tesseract")
+                }
                 index++
                 delay(3200L)
             }
