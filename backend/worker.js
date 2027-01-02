@@ -67,6 +67,11 @@ export default {
     if (request.method === "GET" && path === "/v1/me") {
       const u = await currentUser(request, env);
       if (!u) return json({ error: "Authentication required" }, 401);
+      const speaker = b.speaker === "female" ? "female" : "male";
+      const voiceId = speaker === "female"
+        ? (env.ELEVENLABS_FEMALE_VOICE_ID || env.ELEVENLABS_MALE_VOICE_ID || env.ELEVENLABS_VOICE_ID)
+        : (env.ELEVENLABS_MALE_VOICE_ID || env.ELEVENLABS_VOICE_ID);
+      if (!voiceId) return json({ error: "Requested neural voice is not configured" }, 503);
       const period = new Date().toISOString().slice(0, 7);
       const usage = await env.DB.prepare("SELECT characters,requests FROM usage_monthly WHERE user_id=? AND period=?").bind(u.id, period).first();
       return json({ user: { id: u.id, email: u.email }, usage: {
@@ -76,7 +81,7 @@ export default {
     if (request.method === "POST" && path === "/v1/tts") {
       const u = await currentUser(request, env);
       if (!u) return json({ error: "Authentication required" }, 401);
-      if (!env.ELEVENLABS_API_KEY || !env.ELEVENLABS_VOICE_ID) return json({ error: "Neural voice is not configured yet" }, 503);
+      if (!env.ELEVENLABS_API_KEY || (!env.ELEVENLABS_MALE_VOICE_ID && !env.ELEVENLABS_VOICE_ID)) return json({ error: "Neural voice is not configured yet" }, 503);
       let b;
       try { b = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
       const text = typeof b.text === "string" ? b.text.trim() : "";
@@ -89,7 +94,7 @@ export default {
       if (!reservation) return json({ error: "Monthly character limit reached", code: "QUOTA_EXCEEDED" }, 429);
       try {
         const model = env.ELEVENLABS_MODEL_ID || "eleven_v4";
-        const upstream = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(env.ELEVENLABS_VOICE_ID) + "/stream?output_format=mp3_44100_128&optimize_streaming_latency=2", {
+        const upstream = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(voiceId) + "/stream?output_format=mp3_44100_128&optimize_streaming_latency=2", {
           method: "POST",
           headers: { "xi-api-key": env.ELEVENLABS_API_KEY, "Content-Type": "application/json", "Accept": "audio/mpeg" },
           body: JSON.stringify({ text, model_id: model, voice_settings: { stability: 0.45, similarity_boost: 0.8, style: 0.15, use_speaker_boost: true } }),
