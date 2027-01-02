@@ -786,11 +786,10 @@ private fun AuriApp() {
                                                 cloudPrefs.edit().putBoolean("enabled", true).apply()
                                                 cloudStatus = if (cloudToken.isBlank()) "Сначала войдите в аккаунт AURI" else "Используется ElevenLabs"
                                             },
-                                            enabled = cloudToken.isNotBlank(),
                                             modifier = Modifier.weight(1f)
                                         ) { Text("ElevenLabs") }
                                     }
-                                    if (cloudToken.isBlank()) {
+                                    if (cloudMode && cloudToken.isBlank()) {
                                         OutlinedTextField(
                                             value = cloudEmail,
                                             onValueChange = { cloudEmail = it },
@@ -815,6 +814,7 @@ private fun AuriApp() {
                                                         try {
                                                             val result = com.falconi.auri.speech.AuriCloudTts.authenticate(cloudEmail, cloudPassword, false)
                                                             cloudToken = result.token
+                                                            cloudMode = true
                                                             cloudEmail = result.email
                                                             cloudPrefs.edit().putString("token", result.token).putString("email", result.email).apply()
                                                             cloudPassword = ""
@@ -835,6 +835,7 @@ private fun AuriApp() {
                                                         try {
                                                             val result = com.falconi.auri.speech.AuriCloudTts.authenticate(cloudEmail, cloudPassword, true)
                                                             cloudToken = result.token
+                                                            cloudMode = true
                                                             cloudEmail = result.email
                                                             cloudPrefs.edit().putString("token", result.token).putString("email", result.email).apply()
                                                             cloudPassword = ""
