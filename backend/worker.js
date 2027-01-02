@@ -43,7 +43,7 @@ async function auth(request, env, register) {
   const email = typeof b.email === "string" ? b.email.trim().toLowerCase() : "";
   const password = typeof b.password === "string" ? b.password : "";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return json({ error: "Invalid email" }, 400);
-  if (password.length < 10 || password.length > 128) return json({ error: "Password must be 10–128 characters" }, 400);
+  if (password.length < 8 || password.length > 128) return json({ error: "Password must be 8–128 characters" }, 400);
   if (register) {
     const id = crypto.randomUUID(), salt = token(16), now = Math.floor(Date.now() / 1000);
     try {
