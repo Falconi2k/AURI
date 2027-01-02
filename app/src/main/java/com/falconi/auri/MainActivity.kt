@@ -497,15 +497,25 @@ private fun AuriApp() {
                 testFrame = frame
                 testSpeaker = speaker
                 val recognized = withContext(Dispatchers.Default) {
-                    ocrEngine?.let { engine ->
-                        synchronized(engine) {
-                            engine.setImage(frame)
-                            val text = engine.utF8Text ?: ""
-                            val confidence = engine.meanConfidence()
-                            engine.clear()
-                            if (confidence >= 55) text else ""
-                        }
-                    }.orEmpty()
+                    val activeArea = if (fullFrameMode) SubtitleArea(0f, 0f, 1f, 1f) else area
+                    val l = (frame.width * activeArea.left).toInt().coerceIn(0, frame.width - 1)
+                    val t = (frame.height * activeArea.top).toInt().coerceIn(0, frame.height - 1)
+                    val rr = (frame.width * activeArea.right).toInt().coerceIn(l + 1, frame.width)
+                    val bb = (frame.height * activeArea.bottom).toInt().coerceIn(t + 1, frame.height)
+                    val crop = Bitmap.createBitmap(frame, l, t, rr - l, bb - t)
+                    try {
+                        ocrEngine?.let { engine ->
+                            synchronized(engine) {
+                                engine.setImage(crop)
+                                val text = engine.utF8Text ?: ""
+                                val confidence = engine.meanConfidence()
+                                engine.clear()
+                                if (confidence >= 45) text else ""
+                            }
+                        }.orEmpty()
+                    } finally {
+                        if (crop !== frame && !crop.isRecycled) crop.recycle()
+                    }
                 }
                 if (recognized.isNotBlank()) {
                     onRecognized(recognized)
@@ -780,7 +790,7 @@ private fun AuriApp() {
                                 }
                             }
                         }
-                        if (source in setOf("Камера", "HDMI") && running && !fullFrameMode && !autoSubtitleMode) {
+                        if (source in setOf("Камера", "HDMI", "Тест OCR") && running && !fullFrameMode && !autoSubtitleMode) {
                             AreaSelector(area, { area = it; autoSubtitleMode = false }, areaLocked, Modifier.fillMaxSize())
                         }
                         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(13.dp))
@@ -789,7 +799,7 @@ private fun AuriApp() {
                             Text(if (autoSubtitleMode) "Автоопределение включено · нижняя зона экрана" else recognizedText.takeIf { it.isNotBlank() } ?: "Здесь появятся субтитры", color = Color.White, fontSize = 16.sp, lineHeight = 22.sp, maxLines = 3)
                         }
                     }
-                    if ((source == "Камера" || source == "HDMI") && !areaLocked) {
+                    if (source in setOf("Камера", "HDMI", "Тест OCR") && !areaLocked) {
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).border(1.dp, Color(0xFFE1E8F2), RoundedCornerShape(20.dp)).padding(12.dp)) {
                             Text("Настройка области субтитров", color=ink, fontWeight=FontWeight.SemiBold, fontSize=13.sp)
                             Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
