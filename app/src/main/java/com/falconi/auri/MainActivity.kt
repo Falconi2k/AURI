@@ -177,7 +177,7 @@ private fun AuriApp() {
     var elevenLabsKeyBusy by remember { mutableStateOf(false) }
     var elevenLabsKeyEntryExpanded by remember { mutableStateOf(!elevenLabsKeyConnected) }
     var cloudMode by remember { mutableStateOf(cloudPrefs.getBoolean("enabled", false)) }
-    var cloudStatus by remember { mutableStateOf(if (cloudToken.isBlank()) "Войдите или создайте аккаунт AURI" else "Аккаунт AURI подключён") }
+    var cloudStatus by remember { mutableStateOf(if (elevenLabsKeyConnected) "Личный ElevenLabs подключён" else "Подключите личный ключ ElevenLabs") }
     var cloudBusy by remember { mutableStateOf(false) }
     var cloudPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var ttsReady by remember { mutableStateOf(false) }
@@ -331,7 +331,7 @@ private fun AuriApp() {
     var pendingSpeechCount by remember { mutableIntStateOf(0) }
 
     fun speakText(text: String, utteranceId: String, voiceOverride: String? = null, speakerOverride: String? = null) {
-        if (cloudMode && cloudToken.isNotBlank()) {
+        if (cloudMode) {
             cloudScope.launch {
                 try {
                     val userApiKey = com.falconi.auri.speech.AuriCloudTts.getSavedApiKey(context)
@@ -792,87 +792,12 @@ private fun AuriApp() {
                                             onClick = {
                                                 cloudMode = true
                                                 cloudPrefs.edit().putBoolean("enabled", true).apply()
-                                                cloudStatus = if (cloudToken.isBlank()) "Сначала войдите в аккаунт AURI" else "Используется ElevenLabs"
+                                                cloudStatus = if (elevenLabsKeyConnected) "Используется ваш аккаунт ElevenLabs" else "Подключите свой API-ключ ElevenLabs"
                                             },
                                             modifier = Modifier.weight(1f)
                                         ) { Text("ElevenLabs") }
                                     }
-                                    if (cloudMode && cloudToken.isBlank()) {
-                                        OutlinedTextField(
-                                            value = cloudEmail,
-                                            onValueChange = { cloudEmail = it },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            label = { Text("Электронная почта") },
-                                            singleLine = true
-                                        )
-                                        OutlinedTextField(
-                                            value = cloudPassword,
-                                            onValueChange = { cloudPassword = it },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            label = { Text("Пароль (от 10 символов)") },
-                                            singleLine = true,
-                                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
-                                        )
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            OutlinedButton(
-                                                onClick = {
-                                                    cloudScope.launch {
-                                                        cloudBusy = true
-                                                        cloudStatus = "Вход в аккаунт…"
-                                                        try {
-                                                            val result = com.falconi.auri.speech.AuriCloudTts.authenticate(cloudEmail, cloudPassword, false)
-                                                            cloudToken = result.token
-                                                            cloudMode = true
-                                                            cloudEmail = result.email
-                                                            cloudPrefs.edit().putString("token", result.token).putString("email", result.email).apply()
-                                                            cloudPassword = ""
-                                                            cloudStatus = "Вход выполнен · подключите свой ElevenLabs"
-                                                        } catch (error: Exception) {
-                                                            cloudStatus = error.message ?: "Не удалось войти"
-                                                        } finally { cloudBusy = false }
-                                                    }
-                                                },
-                                                enabled = !cloudBusy && cloudEmail.isNotBlank() && cloudPassword.length >= 10,
-                                                modifier = Modifier.weight(1f)
-                                            ) { Text("Войти") }
-                                            Button(
-                                                onClick = {
-                                                    cloudScope.launch {
-                                                        cloudBusy = true
-                                                        cloudStatus = "Создание аккаунта…"
-                                                        try {
-                                                            val result = com.falconi.auri.speech.AuriCloudTts.authenticate(cloudEmail, cloudPassword, true)
-                                                            cloudToken = result.token
-                                                            cloudMode = true
-                                                            cloudEmail = result.email
-                                                            cloudPrefs.edit().putString("token", result.token).putString("email", result.email).apply()
-                                                            cloudPassword = ""
-                                                            cloudStatus = "Аккаунт создан · подключите свой ElevenLabs"
-                                                        } catch (error: Exception) {
-                                                            cloudStatus = error.message ?: "Не удалось создать аккаунт"
-                                                        } finally { cloudBusy = false }
-                                                    }
-                                                },
-                                                enabled = !cloudBusy && cloudEmail.isNotBlank() && cloudPassword.length >= 10,
-                                                modifier = Modifier.weight(1f)
-                                            ) { Text("Регистрация") }
-                                        }
-                                    } else if (cloudMode && cloudToken.isNotBlank()) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(cloudEmail, color = ink, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                                            TextButton(onClick = {
-                                                cloudPlayer?.release()
-                                                cloudPlayer = null
-                                                cloudToken = ""
-                                                cloudMode = false
-                                                com.falconi.auri.speech.AuriCloudTts.clearSavedApiKey(context)
-                                                elevenLabsKeyConnected = false
-                                                elevenLabsApiKey = ""
-                                                elevenLabsKeyEntryExpanded = true
-                                                cloudPrefs.edit().remove("token").putBoolean("enabled", false).apply()
-                                                cloudStatus = "Вы вышли из аккаунта"
-                                            }) { Text("Выйти") }
-                                        }
+                                    if (cloudMode) {
                                         if (elevenLabsKeyConnected && !elevenLabsKeyEntryExpanded) {
                                             Text("Личный аккаунт ElevenLabs подключён", color = Color(0xFF16845B), fontSize = 12.sp)
                                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -885,6 +810,11 @@ private fun AuriApp() {
                                                     cloudStatus = "Ключ ElevenLabs отключён"
                                                 }, modifier = Modifier.weight(1f)) { Text("Отключить") }
                                             }
+                                            Button(
+                                                onClick = { speakText("Проверка нейросетевого голоса AURI. Приятной игры!", "auri_cloud_test", speakerOverride = "male") },
+                                                enabled = !cloudBusy,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) { Text("Проверить голос ElevenLabs") }
                                         } else {
                                             Text("Создайте аккаунт ElevenLabs, получите API-ключ и вставьте его сюда. При создании ключа разрешите Text to Speech и User. Расходоваться будут только ваши кредиты.", color = muted, fontSize = 11.sp)
                                             TextButton(onClick = {
@@ -919,13 +849,6 @@ private fun AuriApp() {
                                                 enabled = !elevenLabsKeyBusy && elevenLabsApiKey.length >= 20,
                                                 modifier = Modifier.fillMaxWidth()
                                             ) { Text(if (elevenLabsKeyBusy) "Проверка…" else "Подключить свой ElevenLabs") }
-                                        }
-                                        if (elevenLabsKeyConnected) {
-                                            Button(
-                                                onClick = { speakText("Проверка нейросетевого голоса AURI. Приятной игры!", "auri_cloud_test", speakerOverride = "male") },
-                                                enabled = !cloudBusy,
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) { Text("Проверить голос ElevenLabs") }
                                         }
                                     }
                                     Text(cloudStatus, color = muted, fontSize = 11.sp)
