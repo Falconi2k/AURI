@@ -108,6 +108,43 @@ object AuriCloudTts {
             }
         }
 
+    suspend fun loadSettings(token: String): org.json.JSONObject =
+        withContext(Dispatchers.IO) {
+            val connection = (URL("$BASE_URL/v1/settings").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 12000
+                readTimeout = 20000
+                setRequestProperty("Authorization", "Bearer $token")
+            }
+            try {
+                val status = connection.responseCode
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                val body = stream.bufferedReader().use { it.readText() }
+                if (status !in 200..299) throw IllegalStateException("Не удалось загрузить настройки AURI ($status)")
+                org.json.JSONObject(body).optJSONObject("settings") ?: org.json.JSONObject()
+            } finally { connection.disconnect() }
+        }
+
+    suspend fun saveSettings(token: String, settings: org.json.JSONObject) =
+        withContext(Dispatchers.IO) {
+            val connection = (URL("$BASE_URL/v1/settings").openConnection() as HttpURLConnection).apply {
+                requestMethod = "PUT"
+                connectTimeout = 12000
+                readTimeout = 20000
+                doOutput = true
+                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Content-Type", "application/json")
+            }
+            try {
+                val body = org.json.JSONObject().put("settings", settings).toString()
+                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val status = connection.responseCode
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                val response = stream.bufferedReader().use { it.readText() }
+                if (status !in 200..299) throw IllegalStateException("Не удалось сохранить настройки AURI ($status)")
+            } finally { connection.disconnect() }
+        }
+
     suspend fun validateApiKey(apiKey: String): String =
         withContext(Dispatchers.IO) {
             val connection = (URL(ELEVENLABS_URL + "/v1/user").openConnection() as HttpURLConnection).apply {
