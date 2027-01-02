@@ -258,7 +258,7 @@ private fun AuriApp() {
     var testSpeaker by remember { mutableStateOf("Мужчина") }
     var running by remember { mutableStateOf(false) }
     var autoSubtitleMode by remember { mutableStateOf(false) }
-    var areaLocked by remember { mutableStateOf(true) }
+    var areaLocked by remember { mutableStateOf(false) }
     var fullFrameMode by remember { mutableStateOf(false) }
     val autoSubtitleArea = SubtitleArea(0.08f, 0.62f, 0.92f, 0.97f)
     var area by remember { mutableStateOf(SubtitleArea(0.06f, 0.68f, 0.94f, 0.94f)) }
@@ -497,7 +497,7 @@ private fun AuriApp() {
                 testFrame = frame
                 testSpeaker = speaker
                 val recognized = withContext(Dispatchers.Default) {
-                    val activeArea = if (fullFrameMode) SubtitleArea(0f, 0f, 1f, 1f) else area
+                    val activeArea = if (source == "Тест OCR" || fullFrameMode) SubtitleArea(0f, 0f, 1f, 1f) else area
                     val l = (frame.width * activeArea.left).toInt().coerceIn(0, frame.width - 1)
                     val t = (frame.height * activeArea.top).toInt().coerceIn(0, frame.height - 1)
                     val rr = (frame.width * activeArea.right).toInt().coerceIn(l + 1, frame.width)
@@ -518,7 +518,6 @@ private fun AuriApp() {
                     }
                 }
                 if (recognized.isNotBlank()) {
-                    onRecognized(recognized)
                     onRecognized(recognized)
                 } else {
                     recognizedText = "Тест OCR: текст не распознан"
