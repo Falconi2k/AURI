@@ -46,10 +46,18 @@ async function auth(request, env, register) {
   if (password.length < 8 || password.length > 128) return json({ error: "Password must be 8–128 characters" }, 400);
   if (register) {
     const id = crypto.randomUUID(), salt = token(16), now = Math.floor(Date.now() / 1000);
+    const passwordHash = await hashPassword(password, salt);
     try {
       await env.DB.prepare("INSERT INTO users (id,email,password_hash,password_salt,created_at) VALUES (?,?,?,?,?)")
-        .bind(id, email, await hashPassword(password, salt), salt, now).run();
-    } catch { return json({ error: "Account already exists" }, 409); }
+        .bind(id, email, passwordHash, salt, now).run();
+    } catch (error) {
+      const message = String(error?.message || error);
+      console.error("AURI registration database error:", message);
+      if (/unique constraint|already exists/i.test(message)) {
+        return json({ error: "Account already exists" }, 409);
+      }
+      return json({ error: "Registration database error. Please try again later." }, 500);
+    }
     return json({ token: await issueSession(env, id), user: { id, email, monthlyLimitChars: 10000 } }, 201);
   }
   const u = await env.DB.prepare("SELECT * FROM users WHERE email=? COLLATE NOCASE AND disabled=0").bind(email).first();
