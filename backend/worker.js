@@ -64,6 +64,28 @@ export default {
     if (!env.DB && path.startsWith("/v1/")) return json({ error: "Account service is not configured" }, 503);
     if (request.method === "POST" && path === "/v1/auth/register") return auth(request, env, true);
     if (request.method === "POST" && path === "/v1/auth/login") return auth(request, env, false);
+    if (request.method === "GET" && path === "/v1/settings") {
+      const u = await currentUser(request, env);
+      if (!u) return json({ error: "Authentication required" }, 401);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS user_settings (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, settings_json TEXT NOT NULL DEFAULT '{}', updated_at INTEGER NOT NULL)").run();
+      const row = await env.DB.prepare("SELECT settings_json,updated_at FROM user_settings WHERE user_id=?").bind(u.id).first();
+      let settings = {};
+      try { settings = row ? JSON.parse(row.settings_json) : {}; } catch {}
+      return json({ settings, updatedAt: row?.updated_at || null });
+    }
+    if (request.method === "PUT" && path === "/v1/settings") {
+      const u = await currentUser(request, env);
+      if (!u) return json({ error: "Authentication required" }, 401);
+      let b;
+      try { b = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
+      if (!b.settings || typeof b.settings !== "object" || Array.isArray(b.settings)) return json({ error: "Settings object required" }, 400);
+      const settingsJson = JSON.stringify(b.settings);
+      if (settingsJson.length > 16000) return json({ error: "Settings are too large" }, 413);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS user_settings (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, settings_json TEXT NOT NULL DEFAULT '{}', updated_at INTEGER NOT NULL)").run();
+      const now = Math.floor(Date.now() / 1000);
+      await env.DB.prepare("INSERT INTO user_settings (user_id,settings_json,updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET settings_json=excluded.settings_json,updated_at=excluded.updated_at").bind(u.id, settingsJson, now).run();
+      return json({ saved: true, updatedAt: now });
+    }
     if (request.method === "GET" && path === "/v1/me") {
       const u = await currentUser(request, env);
       if (!u) return json({ error: "Authentication required" }, 401);
