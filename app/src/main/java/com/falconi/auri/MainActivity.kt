@@ -176,6 +176,7 @@ private fun AuriApp() {
     var elevenLabsKeyConnected by remember { mutableStateOf(com.falconi.auri.speech.AuriCloudTts.hasSavedApiKey(context)) }
     var elevenLabsKeyBusy by remember { mutableStateOf(false) }
     var elevenLabsKeyEntryExpanded by remember { mutableStateOf(!elevenLabsKeyConnected) }
+    var showElevenLabsHelp by remember { mutableStateOf(false) }
     var cloudMode by remember { mutableStateOf(cloudPrefs.getBoolean("enabled", false)) }
     var cloudStatus by remember { mutableStateOf(if (elevenLabsKeyConnected) "Личный ElevenLabs подключён" else "Подключите личный ключ ElevenLabs") }
     var cloudBusy by remember { mutableStateOf(false) }
@@ -528,6 +529,32 @@ private fun AuriApp() {
                     .background(Brush.verticalGradient(listOf(Color(0xFFF5F7FB), Color(0xFFEAF1FA), Color(0xFFF7F9FC))))
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
+                if (showElevenLabsHelp) {
+                    AlertDialog(
+                        onDismissRequest = { showElevenLabsHelp = false },
+                        title = { Text("Как подключить ElevenLabs") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("1. Войдите или создайте аккаунт ElevenLabs")
+                                Text("2. Откройте раздел API Keys и нажмите Create Key")
+                                Text("3. В поле Name напишите AURI")
+                                Text("4. В разрешениях включите Text to Speech и User")
+                                Text("5. Нажмите Create Key и сразу скопируйте ключ")
+                                Text("6. Вернитесь в AURI, вставьте ключ и нажмите «Подключить»")
+                                Text("Остальные разрешения можно не включать. Ключ показывается полностью только один раз.")
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showElevenLabsHelp = false
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://elevenlabs.io/app/settings/api-keys")))
+                            }) { Text("Открыть страницу ключей") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showElevenLabsHelp = false }) { Text("Закрыть") }
+                        }
+                    )
+                }
                 Spacer(Modifier.height(18.dp))
                 Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.width(42.dp))
@@ -816,10 +843,15 @@ private fun AuriApp() {
                                                 modifier = Modifier.fillMaxWidth()
                                             ) { Text("Проверить голос ElevenLabs") }
                                         } else {
-                                            Text("Создайте аккаунт ElevenLabs, получите API-ключ и вставьте его сюда. При создании ключа разрешите Text to Speech и User. Расходоваться будут только ваши кредиты.", color = muted, fontSize = 11.sp)
-                                            TextButton(onClick = {
-                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://elevenlabs.io/app/settings/api-keys")))
-                                            }, modifier = Modifier.fillMaxWidth()) { Text("Открыть ElevenLabs и получить ключ") }
+                                            Text("Нужен ваш аккаунт ElevenLabs и личный API-ключ. Озвучка расходует кредиты вашего аккаунта.", color = muted, fontSize = 11.sp)
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                TextButton(onClick = { showElevenLabsHelp = true }, modifier = Modifier.weight(1f)) {
+                                                    Text("Как получить ключ?")
+                                                }
+                                                TextButton(onClick = {
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://elevenlabs.io/app/settings/api-keys")))
+                                                }, modifier = Modifier.weight(1f)) { Text("Создать ключ") }
+                                            }
                                             OutlinedTextField(
                                                 value = elevenLabsApiKey,
                                                 onValueChange = { elevenLabsApiKey = it.trim() },
