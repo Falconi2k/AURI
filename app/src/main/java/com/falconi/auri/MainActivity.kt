@@ -868,7 +868,6 @@ private fun AuriApp() {
                                     Text(cloudStatus, color = muted, fontSize = 11.sp)
                                     Spacer(Modifier.height(10.dp))
                                     Button(onClick = { speakText("Проверка озвучки AURI", "auri_test") },
-                                    Button(onClick = { speakText("Проверка озвучки AURI", "auri_test") },
                                         enabled = ttsReady, modifier = Modifier.fillMaxWidth()) { Text("Проверить русский голос") }
                                     Spacer(Modifier.height(14.dp))
                                     Divider(color = Color(0xFFDCE2F2))
