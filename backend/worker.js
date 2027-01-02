@@ -70,8 +70,15 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     if (request.method === "GET" && path === "/health") return json({ status: "ok", service: "AURI" });
     if (!env.DB && path.startsWith("/v1/")) return json({ error: "Account service is not configured" }, 503);
-    if (request.method === "POST" && path === "/v1/auth/register") return auth(request, env, true);
-    if (request.method === "POST" && path === "/v1/auth/login") return auth(request, env, false);
+    if (request.method === "POST" && (path === "/v1/auth/register" || path === "/v1/auth/login")) {
+      try {
+        return await auth(request, env, path === "/v1/auth/register");
+      } catch (error) {
+        const message = String(error?.stack || error?.message || error);
+        console.error("AURI authentication failure:", message);
+        return json({ error: "Authentication service error. Please try again later." }, 500);
+      }
+    }
     if (request.method === "GET" && path === "/v1/settings") {
       const u = await currentUser(request, env);
       if (!u) return json({ error: "Authentication required" }, 401);
