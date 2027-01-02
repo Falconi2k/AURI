@@ -1196,7 +1196,7 @@ private fun AuriApp() {
                                     FilterChip(selected = historyFilter == "Ошибки", onClick = { historyFilter = "Ошибки" }, label = { Text("Ошибки") })
                                 }
                                 Spacer(Modifier.height(8.dp))
-                                val visibleLogs = logEntries.filter { it.type == historyFilter }
+                                val visibleLogs = logEntries.filter { it.type == if (historyFilter == "Ошибки") "Ошибка" else "Озвучка" }
                                 if (visibleLogs.isEmpty()) {
                                     Text(if (historyFilter == "Ошибки") "Ошибок пока нет" else "История озвучки пока пуста",
                                         color = muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 18.dp))
@@ -1309,6 +1309,8 @@ private fun AuriApp() {
                                                         accountStatus = "Аккаунт подключён"
                                                     } catch (e: Exception) {
                                                         accountStatus = e.message ?: "Не удалось подключить аккаунт"
+                                                        addLog("Ошибка", if (accountRegisterMode) "Регистрация аккаунта" else "Вход в аккаунт",
+                                                            "${e.javaClass.simpleName}: ${e.message ?: "Нет подробностей"}\\nEmail: ${cloudEmail.trim()}\\nРежим: ${if (accountRegisterMode) "регистрация" else "вход"}")
                                                     } finally { accountBusy = false }
                                                 }
                                             },
