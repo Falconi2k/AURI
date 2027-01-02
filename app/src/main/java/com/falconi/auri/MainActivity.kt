@@ -180,6 +180,10 @@ private fun AuriApp() {
     var cloudMode by remember { mutableStateOf(cloudPrefs.getBoolean("enabled", false)) }
     var cloudStatus by remember { mutableStateOf(if (elevenLabsKeyConnected) "Личный ElevenLabs подключён" else "Подключите личный ключ ElevenLabs") }
     var cloudBusy by remember { mutableStateOf(false) }
+    var accountBusy by remember { mutableStateOf(false) }
+    var accountRegisterMode by remember { mutableStateOf(false) }
+    var accountStatus by remember { mutableStateOf(if (cloudToken.isNotBlank()) "Аккаунт AURI подключён" else "Войдите или создайте аккаунт AURI") }
+
     var cloudPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var ttsReady by remember { mutableStateOf(false) }
     var ttsStatus by remember { mutableStateOf("Запуск системной озвучки…") }
@@ -1075,6 +1079,130 @@ private fun AuriApp() {
                                 Text("Новые фразы будут отображаться здесь по мере распознавания.", color = muted, fontSize = 11.sp)
                             }
                             else -> {
+                                Text("Аккаунт AURI", color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Сохраняйте настройки и переносите их на другое устройство", color = muted, fontSize = 12.sp)
+                                Spacer(Modifier.height(10.dp))
+                                Column(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                                        .background(Color.White).border(1.dp, Color(0xFFE3EAF4), RoundedCornerShape(20.dp))
+                                        .padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (cloudToken.isNotBlank()) {
+                                        Text("Вы вошли как $cloudEmail", color = Color(0xFF16845B), fontSize = 13.sp)
+                                        Text(accountStatus, color = muted, fontSize = 11.sp)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(
+                                                onClick = {
+                                                    cloudScope.launch {
+                                                        accountBusy = true
+                                                        try {
+                                                            val snapshot = org.json.JSONObject()
+                                                            ttsPrefs.all.forEach { (key, value) ->
+                                                                when (value) {
+                                                                    is String -> snapshot.put(key, value)
+                                                                    is Boolean -> snapshot.put(key, value)
+                                                                    is Int -> snapshot.put(key, value)
+                                                                    is Long -> snapshot.put(key, value)
+                                                                    is Float -> snapshot.put(key, value.toDouble())
+                                                                }
+                                                            }
+                                                            snapshot.put("cloud_enabled", cloudMode)
+                                                            com.falconi.auri.speech.AuriCloudTts.saveSettings(cloudToken, snapshot)
+                                                            accountStatus = "Настройки сохранены"
+                                                        } catch (e: Exception) {
+                                                            accountStatus = e.message ?: "Не удалось сохранить настройки"
+                                                        } finally { accountBusy = false }
+                                                    }
+                                                },
+                                                enabled = !accountBusy,
+                                                modifier = Modifier.weight(1f)
+                                            ) { Text(if (accountBusy) "Сохранение…" else "Сохранить настройки") }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    cloudToken = ""
+                                                    cloudEmail = ""
+                                                    cloudPrefs.edit().remove("token").remove("email").apply()
+                                                    accountStatus = "Вы вышли из аккаунта"
+                                                }
+                                            ) { Text("Выйти") }
+                                        }
+                                    } else {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            FilterChip(selected = !accountRegisterMode, onClick = { accountRegisterMode = false }, label = { Text("Войти") })
+                                            FilterChip(selected = accountRegisterMode, onClick = { accountRegisterMode = true }, label = { Text("Регистрация") })
+                                        }
+                                        OutlinedTextField(
+                                            value = cloudEmail,
+                                            onValueChange = { cloudEmail = it.trim() },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            label = { Text("Электронная почта") },
+                                            singleLine = true
+                                        )
+                                        OutlinedTextField(
+                                            value = cloudPassword,
+                                            onValueChange = { cloudPassword = it },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            label = { Text("Пароль (от 10 символов)") },
+                                            singleLine = true,
+                                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                                        )
+                                        Button(
+                                            onClick = {
+                                                cloudScope.launch {
+                                                    accountBusy = true
+                                                    accountStatus = "Подключаем аккаунт…"
+                                                    try {
+                                                        val result = com.falconi.auri.speech.AuriCloudTts.authenticate(cloudEmail, cloudPassword, accountRegisterMode)
+                                                        cloudToken = result.token
+                                                        cloudEmail = result.email
+                                                        cloudPassword = ""
+                                                        cloudPrefs.edit().putString("token", result.token).putString("email", result.email).apply()
+                                                        val remote = com.falconi.auri.speech.AuriCloudTts.loadSettings(result.token)
+                                                        if (remote.length() > 0) {
+                                                            val editor = ttsPrefs.edit()
+                                                            val keys = remote.keys()
+                                                            while (keys.hasNext()) {
+                                                                val key = keys.next()
+                                                                when (val value = remote.get(key)) {
+                                                                    is String -> editor.putString(key, value)
+                                                                    is Boolean -> editor.putBoolean(key, value)
+                                                                    is Int -> editor.putInt(key, value)
+                                                                    is Long -> editor.putLong(key, value)
+                                                                    is Double -> editor.putFloat(key, value.toFloat())
+                                                                }
+                                                            }
+                                                            editor.apply()
+                                                            cloudMode = remote.optBoolean("cloud_enabled", cloudMode)
+                                                            cloudPrefs.edit().putBoolean("enabled", cloudMode).apply()
+                                                            accountStatus = "Настройки загружены. Перезапустите AURI для применения"
+                                                        } else {
+                                                            val snapshot = org.json.JSONObject()
+                                                            ttsPrefs.all.forEach { (key, value) ->
+                                                                when (value) {
+                                                                    is String -> snapshot.put(key, value)
+                                                                    is Boolean -> snapshot.put(key, value)
+                                                                    is Int -> snapshot.put(key, value)
+                                                                    is Long -> snapshot.put(key, value)
+                                                                    is Float -> snapshot.put(key, value.toDouble())
+                                                                }
+                                                            }
+                                                            snapshot.put("cloud_enabled", cloudMode)
+                                                            com.falconi.auri.speech.AuriCloudTts.saveSettings(result.token, snapshot)
+                                                            accountStatus = "Аккаунт подключён"
+                                                        }
+                                                    } catch (e: Exception) {
+                                                        accountStatus = e.message ?: "Не удалось подключить аккаунт"
+                                                    } finally { accountBusy = false }
+                                                }
+                                            },
+                                            enabled = !accountBusy && cloudEmail.contains("@") && cloudPassword.length >= 10,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text(if (accountBusy) "Подключение…" else if (accountRegisterMode) "Создать аккаунт" else "Войти") }
+                                        Text(accountStatus, color = muted, fontSize = 11.sp)
+                                    }
+                                }
+                                Spacer(Modifier.height(14.dp))
                                 Text("Настройки", color = ink, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
                                 Text("Состояние компонентов и обновление приложения", color = muted, fontSize = 12.sp)
                                 Spacer(Modifier.height(14.dp))
