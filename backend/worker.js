@@ -67,11 +67,6 @@ export default {
     if (request.method === "GET" && path === "/v1/me") {
       const u = await currentUser(request, env);
       if (!u) return json({ error: "Authentication required" }, 401);
-      const speaker = b.speaker === "female" ? "female" : "male";
-      const voiceId = speaker === "female"
-        ? (env.ELEVENLABS_FEMALE_VOICE_ID || env.ELEVENLABS_MALE_VOICE_ID || env.ELEVENLABS_VOICE_ID)
-        : (env.ELEVENLABS_MALE_VOICE_ID || env.ELEVENLABS_VOICE_ID);
-      if (!voiceId) return json({ error: "Requested neural voice is not configured" }, 503);
       const period = new Date().toISOString().slice(0, 7);
       const usage = await env.DB.prepare("SELECT characters,requests FROM usage_monthly WHERE user_id=? AND period=?").bind(u.id, period).first();
       return json({ user: { id: u.id, email: u.email }, usage: {
@@ -87,6 +82,11 @@ export default {
       const text = typeof b.text === "string" ? b.text.trim() : "";
       if (!text) return json({ error: "Text is required" }, 400);
       if (text.length > 500) return json({ error: "Maximum 500 characters" }, 413);
+      const speaker = b.speaker === "female" ? "female" : "male";
+      const voiceId = speaker === "female"
+        ? (env.ELEVENLABS_FEMALE_VOICE_ID || env.ELEVENLABS_MALE_VOICE_ID || env.ELEVENLABS_VOICE_ID)
+        : (env.ELEVENLABS_MALE_VOICE_ID || env.ELEVENLABS_VOICE_ID);
+      if (!voiceId) return json({ error: "Requested neural voice is not configured" }, 503);
       const period = new Date().toISOString().slice(0, 7);
       const reservation = await env.DB.prepare(
         "INSERT INTO usage_monthly (user_id,period,characters,requests) SELECT ?,?,?,1 WHERE ? <= (SELECT monthly_limit_chars FROM users WHERE id=?) ON CONFLICT(user_id,period) DO UPDATE SET characters=characters+excluded.characters,requests=requests+1 WHERE characters+excluded.characters <= (SELECT monthly_limit_chars FROM users WHERE id=?) RETURNING characters"
