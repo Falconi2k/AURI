@@ -789,22 +789,44 @@ private fun AuriApp() {
                                         .border(1.dp, Color(0xFFE3EAF4), RoundedCornerShape(18.dp)).padding(14.dp)
                                 ) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedButton(
-                                            onClick = {
-                                                cloudMode = false
-                                                cloudPrefs.edit().putBoolean("enabled", false).apply()
-                                                cloudStatus = "Используется локальная озвучка Android"
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        ) { Text("Стандартная") }
-                                        Button(
-                                            onClick = {
-                                                cloudMode = true
-                                                cloudPrefs.edit().putBoolean("enabled", true).apply()
-                                                cloudStatus = if (elevenLabsKeyConnected) "Используется ваш аккаунт ElevenLabs" else "Подключите свой API-ключ ElevenLabs"
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        ) { Text("ElevenLabs") }
+                                        if (!cloudMode) {
+                                            Button(
+                                                onClick = {
+                                                    cloudMode = false
+                                                    cloudPrefs.edit().putBoolean("enabled", false).apply()
+                                                    cloudStatus = "Используется локальная озвучка Android"
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            ) { Text("Стандартная") }
+                                        } else {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    cloudMode = false
+                                                    cloudPrefs.edit().putBoolean("enabled", false).apply()
+                                                    cloudStatus = "Используется локальная озвучка Android"
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            ) { Text("Стандартная") }
+                                        }
+                                        if (cloudMode) {
+                                            Button(
+                                                onClick = {
+                                                    cloudMode = true
+                                                    cloudPrefs.edit().putBoolean("enabled", true).apply()
+                                                    cloudStatus = if (elevenLabsKeyConnected) "Используется ваш аккаунт ElevenLabs" else "Подключите свой API-ключ ElevenLabs"
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            ) { Text("ElevenLabs") }
+                                        } else {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    cloudMode = true
+                                                    cloudPrefs.edit().putBoolean("enabled", true).apply()
+                                                    cloudStatus = if (elevenLabsKeyConnected) "Используется ваш аккаунт ElevenLabs" else "Подключите свой API-ключ ElevenLabs"
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            ) { Text("ElevenLabs") }
+                                        }
                                     }
                                     if (!cloudMode) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -827,8 +849,7 @@ private fun AuriApp() {
                                     Text("ELEVENLABS", color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     Text("Нужны интернет, аккаунт AURI и личный API-ключ ElevenLabs.", color = muted, fontSize = 11.sp)
                                     Spacer(Modifier.height(8.dp))
-                                    if (cloudMode) {
-                                        if (elevenLabsKeyConnected && !elevenLabsKeyEntryExpanded) {
+                                    if (elevenLabsKeyConnected && !elevenLabsKeyEntryExpanded) {
                                             Text("Личный аккаунт ElevenLabs подключён", color = Color(0xFF16845B), fontSize = 12.sp)
                                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 OutlinedButton(onClick = { elevenLabsKeyEntryExpanded = true }, modifier = Modifier.weight(1f)) { Text("Сменить ключ") }
@@ -884,7 +905,6 @@ private fun AuriApp() {
                                                 enabled = !elevenLabsKeyBusy && elevenLabsApiKey.length >= 20,
                                                 modifier = Modifier.fillMaxWidth()
                                             ) { Text(if (elevenLabsKeyBusy) "Проверка…" else "Подключить свой ElevenLabs") }
-                                        }
                                     }
                                     Text(cloudStatus, color = muted, fontSize = 11.sp)
                                     }
